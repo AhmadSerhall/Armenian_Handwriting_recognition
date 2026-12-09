@@ -1,0 +1,4 @@
+model,status,accuracy,precision_macro,recall_macro,f1_macro,f1_weighted,top3_accuracy,num_samples,reason
+knn,evaluated,0.4408090422367638,0.5015715226496327,0.4391566909805075,0.44060250258750544,0.4417198943996996,0.6299821534800714,5043,
+cnn,evaluated,0.9292088042831648,0.9313971970735482,0.9290924902623968,0.9291061533732381,0.929305521759408,0.9855244893912354,5043,
+cnn_augmented,pending,,,,,,,,"pending: missing artifacts: cnn_augmented.pth, training_history.json, augmentation_config.json, class_mapping.json, model_metadata.json"

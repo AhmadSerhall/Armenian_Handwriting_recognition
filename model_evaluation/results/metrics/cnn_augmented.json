@@ -1,0 +1,5 @@
+{
+  "model": "cnn_augmented",
+  "status": "pending",
+  "reason": "pending: missing artifacts: cnn_augmented.pth, training_history.json, augmentation_config.json, class_mapping.json, model_metadata.json"
+}
