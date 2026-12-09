@@ -1,0 +1,41 @@
+{
+  "models": [
+    {
+      "model": "knn",
+      "status": "evaluated",
+      "accuracy": 0.4408090422367638,
+      "precision_macro": 0.5015715226496327,
+      "recall_macro": 0.4391566909805075,
+      "f1_macro": 0.44060250258750544,
+      "f1_weighted": 0.4417198943996996,
+      "top3_accuracy": 0.6299821534800714,
+      "num_samples": 5043,
+      "reason": null
+    },
+    {
+      "model": "cnn",
+      "status": "evaluated",
+      "accuracy": 0.9292088042831648,
+      "precision_macro": 0.9313971970735482,
+      "recall_macro": 0.9290924902623968,
+      "f1_macro": 0.9291061533732381,
+      "f1_weighted": 0.929305521759408,
+      "top3_accuracy": 0.9855244893912354,
+      "num_samples": 5043,
+      "reason": null
+    },
+    {
+      "model": "cnn_augmented",
+      "status": "pending",
+      "accuracy": null,
+      "precision_macro": null,
+      "recall_macro": null,
+      "f1_macro": null,
+      "f1_weighted": null,
+      "top3_accuracy": null,
+      "num_samples": null,
+      "reason": "pending: missing artifacts: cnn_augmented.pth, training_history.json, augmentation_config.json, class_mapping.json, model_metadata.json"
+    }
+  ],
+  "cnn_to_augmented_accuracy_improvement_percentage_points": null
+}
