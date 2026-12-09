@@ -7,9 +7,8 @@ baseline.
 
 **Authors:** Ahmad Serhal and Melissa Karakouzian
 
-> Status: Phase 1 — project initialization. Dataset processing, model
-> implementation, training, evaluation, and recognition are deliberately not
-> implemented yet.
+> Status: Phase 2 — the 39-class Mashtots uppercase dataset is prepared.
+> Model training, evaluation, and recognition are planned for later phases.
 
 ## Objectives and planned features
 
@@ -73,11 +72,18 @@ Launch the current Streamlit placeholder:
 streamlit run demo/app.py
 ```
 
-The future commands below are placeholders only; their workflows have not been
-implemented in Phase 1:
+Build the uppercase dataset and splits from `data/raw/mashtots-uppercase.zip`:
 
 ```powershell
 python scripts/prepare_data.py
+```
+
+The [dataset datasheet](DATASHEET.md) records the split sizes, exclusions, and
+writer metadata limitation. Pass `--output` with a fresh directory for repeat runs.
+
+Training and evaluation commands are placeholders:
+
+```powershell
 python scripts/train_cnn.py
 python scripts/train_knn.py
 python scripts/evaluate.py
@@ -92,11 +98,11 @@ no writer may appear in both training and validation/test sets.
 
 ## Development phases
 
-1. **Initialization (current):** package layout, contracts, configurations,
+1. **Initialization:** package layout, contracts, configurations,
    documentation, and tests.
-2. Dataset inspection, class mapping, preprocessing, and writer-aware splits.
+2. **Dataset preparation (current):** inspection, class mapping, preprocessing, and splits.
 3. CNN and k-NN implementations with reproducible training experiments.
 4. Evaluation, error analysis, and unseen-writer testing.
 5. Streamlit drawing/upload recognition interface.
 
-See [DATASHEET.md](DATASHEET.md) for the data documentation template.
+See [DATASHEET.md](DATASHEET.md) for the dataset audit and preparation details.
