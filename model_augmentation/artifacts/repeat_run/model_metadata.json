@@ -1,0 +1,51 @@
+{
+  "architecture": "armscribe.models.ArmenianCNN",
+  "model_kwargs": {
+    "num_classes": 38,
+    "input_channels": 1,
+    "dropout": 0.3
+  },
+  "num_classes": 38,
+  "seed": 42,
+  "torch_version": "2.15.0+cpu",
+  "preprocessing": {
+    "image_shape": [
+      1,
+      64,
+      64
+    ],
+    "image_mode": "L",
+    "dtype": "float32",
+    "resize": "Lanczos",
+    "prepared_range": [
+      0,
+      1
+    ],
+    "model_range": [
+      -1,
+      1
+    ],
+    "model_input_formula": "prepared_pixels * 2 - 1"
+  },
+  "splits": {
+    "train_images": 6080,
+    "validation_images": 5040,
+    "test_images": 5040,
+    "manifest_sha256": {
+      "train": "7a72e8c0629899ac36d2109c79332166253835da525cbc5b126c680cbb7c8f19",
+      "validation": "9cde1230de3fe034f3b767630803b8e0197b9ea4c30d8836236f9d3bf4386b8b",
+      "test": "96792e50aad7b852ec442647b9f74c1591ea5f81a8534bc7dff0870f78230a05"
+    },
+    "training_selection_sha256": "d727477ed47aeb94f1693124fb6503947a7a15fe09210f27a4b8494857d72ea0",
+    "test_used_for_selection": false,
+    "smoke": false
+  },
+  "checkpoint": {
+    "filename": "cnn_augmented.pth",
+    "format": "state_dict",
+    "selection_metric": "validation_accuracy",
+    "best_epoch": 3,
+    "best_validation_accuracy": 0.6805555555555556,
+    "sha256": "dce5a9a9423d4945a1eba2a7a14e7269313bcfc0f8b3f7fb9c98875f2c8c7b09"
+  }
+}
