@@ -1,21 +1,23 @@
+
 """Shared image preprocessing for ArmScribe AI."""
 
 from dataclasses import dataclass
-from typing import Any
 
 import numpy as np
-from PIL import Image
+import torch
+from PIL import Image, ImageOps
 
 
 @dataclass(slots=True)
 class ImagePreprocessor:
-    """Preprocessing shared by CNN, k-NN, and predictions."""
+    """Prepare grayscale images for CNN, k-NN, and prediction."""
 
     image_size: tuple[int, int] = (64, 64)
     normalize: bool = True
     invert_colors: bool = False
 
     def __post_init__(self) -> None:
+        # Validate image dimensions
         if len(self.image_size) != 2:
             raise ValueError(
                 "image_size must contain exactly width and height."
@@ -29,27 +31,42 @@ class ImagePreprocessor:
                 "image_size values must be positive integers."
             )
 
-    def preprocess(self, image: Any) -> np.ndarray:
+    def preprocess(self, image: Image.Image) -> torch.Tensor:
+        """Convert a Pillow image into a grayscale PyTorch tensor."""
 
-        if isinstance(image, Image.Image):
-            img = image.copy()
-        else:
-            img = Image.fromarray(np.asarray(image))
+        # Validate the input
+        if not isinstance(image, Image.Image):
+            raise TypeError(
+                "image must be a PIL.Image.Image instance."
+            )
 
-        img = img.convert("L")
+        # Correct orientation and convert to grayscale
+        img = ImageOps.exif_transpose(image).convert("L")
 
+        # Optionally invert colors
+        if self.invert_colors:
+            img = ImageOps.invert(img)
+
+        # Resize only when necessary
         if img.size != self.image_size:
             img = img.resize(
                 self.image_size,
                 Image.Resampling.LANCZOS
             )
 
-        pixels = np.asarray(img, dtype = np.float32)
+        # Convert image to NumPy float32
+        pixels = np.asarray(
+            img, dtype=np.float32
+        ).copy()
 
-        if self.invert_colors:
-            pixels = 255.0 - pixels
+        # Scale pixels from [0, 255] to [0, 1]
+        pixels = pixels / 255.0
 
+        # Convert to PyTorch tensor: (1, 64, 64)
+        tensor = torch.from_numpy(pixels).unsqueeze(0)
+
+        # Standardize from [0, 1] to [-1, 1]
         if self.normalize:
-            pixels = pixels / 255.0
+            tensor = (tensor - 0.5) / 0.5
 
-        return pixels
+        return tensor

@@ -1,6 +1,7 @@
-# Merge with default.yaml before a future k-NN run.
+# Initial Week 2 k-NN baseline values.
 model:
   name: knn
   n_neighbors: 5
+  weights: distance
 training:
   augmentation_enabled: false

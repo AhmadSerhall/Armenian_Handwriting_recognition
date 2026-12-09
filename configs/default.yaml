@@ -4,6 +4,7 @@ project:
   num_classes: 39
 paths:
   raw_data: data/raw
+  dataset_root: data/compressed-dataset
   processed_data: data/processed
   volunteer_data: data/volunteers
   checkpoints: checkpoints
@@ -12,11 +13,13 @@ paths:
 data:
   image_size: [64, 64]
   batch_size: 32
+  num_workers: 0
   split:
     train: 0.70
     validation: 0.15
     test: 0.15
-    writer_independent: true
+    # Writer identifiers are unavailable in the current compressed dataset.
+    writer_independent: false
 training:
   epochs: 20
   learning_rate: 0.001

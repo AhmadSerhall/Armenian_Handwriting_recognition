@@ -1,7 +1,7 @@
-# Merge with default.yaml before a future CNN run.
+# Initial Week 2 CNN values; tune with validation results.
 model:
   name: cnn
-  architecture: pending_implementation
+  architecture: conv32-conv64-conv128
+  dropout: 0.30
 training:
-  augmentation_enabled: true
- 
+  augmentation_enabled: false
