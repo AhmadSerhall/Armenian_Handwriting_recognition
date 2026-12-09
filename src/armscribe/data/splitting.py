@@ -3,6 +3,9 @@
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
+import numpy as np
+from sklearn.model_selection import StratifiedShuffleSplit
+
 
 @dataclass(frozen=True, slots=True)
 class SplitRecord:
@@ -76,3 +79,66 @@ class WriterIndependentSplitter:
         raise NotImplementedError(
             "Writer-aware split generation will be implemented in Phase 2."
         )
+
+
+@dataclass(frozen=True, slots=True)
+class StratifiedSplitIndices:
+    """Class-balanced train, validation, and test index partitions."""
+
+    train: np.ndarray
+    validation: np.ndarray
+    test: np.ndarray
+
+
+def create_stratified_split_indices(
+    labels: Sequence[int],
+    *,
+    train_proportion: float = 0.70,
+    validation_proportion: float = 0.15,
+    test_proportion: float = 0.15,
+    random_state: int = 42,
+) -> StratifiedSplitIndices:
+    """Split labelled samples while preserving class balance.
+
+    This is not writer-independent: use it only when source writer identifiers
+    are unavailable, as is currently the case for the compressed dataset.
+    """
+    values = np.asarray(labels)
+    if values.ndim != 1 or len(values) == 0:
+        raise ValueError("labels must be a non-empty one-dimensional sequence.")
+    proportions = train_proportion, validation_proportion, test_proportion
+    if any(value <= 0 for value in proportions):
+        raise ValueError("Split proportions must be greater than zero.")
+    if abs(sum(proportions) - 1.0) > 1e-9:
+        raise ValueError("Split proportions must add up to 1.0.")
+    temporary_proportion = validation_proportion + test_proportion
+    class_counts = np.unique(values, return_counts=True)[1]
+    minimum_per_class = int(np.ceil(2 / temporary_proportion))
+    if class_counts.min() < minimum_per_class:
+        raise ValueError(
+            "Each class needs at least "
+            f"{minimum_per_class} samples for this three-way stratified split."
+        )
+
+    all_indices = np.arange(len(values))
+    first_split = StratifiedShuffleSplit(
+        n_splits=1,
+        test_size=temporary_proportion,
+        random_state=random_state,
+    )
+    train_indices, temporary_indices = next(first_split.split(all_indices, values))
+    temporary_labels = values[temporary_indices]
+    validation_fraction_of_temporary = validation_proportion / temporary_proportion
+    second_split = StratifiedShuffleSplit(
+        n_splits=1,
+        test_size=1.0 - validation_fraction_of_temporary,
+        random_state=random_state,
+    )
+    validation_relative, test_relative = next(
+        second_split.split(temporary_indices, temporary_labels)
+    )
+    return StratifiedSplitIndices(
+        train=np.sort(train_indices),
+        validation=np.sort(temporary_indices[validation_relative]),
+        test=np.sort(temporary_indices[test_relative]),
+    )

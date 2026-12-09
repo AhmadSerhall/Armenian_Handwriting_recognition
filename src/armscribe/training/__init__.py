@@ -1,5 +1,15 @@
 """Training orchestration interfaces."""
 
-from .trainer import ModelTrainer
+from .trainer import (
+    EpochMetrics,
+    ModelTrainer,
+    TrainingHistory,
+    save_training_curves,
+)
 
-__all__ = ["ModelTrainer"]
+__all__ = [
+    "EpochMetrics",
+    "ModelTrainer",
+    "TrainingHistory",
+    "save_training_curves",
+]

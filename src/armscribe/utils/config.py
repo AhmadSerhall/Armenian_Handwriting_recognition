@@ -86,8 +86,8 @@ class ConfigManager:
             or abs(sum(proportions) - 1.0) > 1e-9
         ):
             raise ValueError("data.split proportions must be positive and sum to 1.0.")
-        if split["writer_independent"] is not True:
-            raise ValueError("data.split.writer_independent must be true.")
+        if not isinstance(split["writer_independent"], bool):
+            raise ValueError("data.split.writer_independent must be a boolean.")
 
     @staticmethod
     def _merge(

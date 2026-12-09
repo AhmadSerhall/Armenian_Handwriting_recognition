@@ -9,7 +9,12 @@ from .dataset import (
     validate_dataset_directory,
 )
 from .preprocessing import ImagePreprocessor
-from .splitting import SplitRecord, WriterIndependentSplitter
+from .splitting import (
+    SplitRecord,
+    StratifiedSplitIndices,
+    WriterIndependentSplitter,
+    create_stratified_split_indices,
+)
 
 __all__ = [
     "ArmenianDataset",
@@ -18,7 +23,9 @@ __all__ = [
     "DatasetValidationReport",
     "ImagePreprocessor",
     "SplitRecord",
+    "StratifiedSplitIndices",
     "WriterIndependentSplitter",
     "create_dataloader",
+    "create_stratified_split_indices",
     "validate_dataset_directory",
 ]
