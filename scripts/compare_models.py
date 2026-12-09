@@ -30,7 +30,7 @@ def parse_arguments() -> argparse.Namespace:
     parser.add_argument(
         "--output-dir",
         type=Path,
-        default=PROJECT_ROOT / "reports" / "week2",
+        default=PROJECT_ROOT / "reports" / "model_comparison",
     )
     return parser.parse_args()
 
@@ -70,14 +70,14 @@ def main() -> None:
         label="k-NN",
     )
     axis.set(xticks=positions, xticklabels=display_names, ylim=(0, 1), ylabel="Score")
-    axis.set_title("Week 2 Model Comparison")
+    axis.set_title("CNN and k-NN Comparison")
     axis.legend()
     figure.tight_layout()
     figure.savefig(arguments.output_dir / "model_comparison.png", dpi=180)
     plt.close(figure)
 
     report = [
-        "# Week 2 Model Comparison",
+        "# CNN and k-NN Comparison",
         "",
         "| Metric | CNN without augmentation | k-NN |",
         "| --- | ---: | ---: |",

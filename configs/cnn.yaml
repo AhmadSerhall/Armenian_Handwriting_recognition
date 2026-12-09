@@ -1,4 +1,4 @@
-# Initial Week 2 CNN values; tune with validation results.
+# Initial CNN settings; tune with validation results.
 model:
   name: cnn
   architecture: conv32-conv64-conv128

@@ -134,7 +134,8 @@ def discover_samples(
 
     allowed_extensions = {extension.lower() for extension in extensions}
     class_directories = sorted(
-        (path for path in root.iterdir() if path.is_dir()),
+        (path for path in root.iterdir()
+         if path.is_dir() and path.name.split("-", 1)[0].upper() != "ԵՎ"),
         key=lambda path: path.name,
     )
     if not class_directories:

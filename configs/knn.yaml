@@ -1,4 +1,4 @@
-# Initial Week 2 k-NN baseline values.
+# Initial k-NN baseline settings.
 model:
   name: knn
   n_neighbors: 5

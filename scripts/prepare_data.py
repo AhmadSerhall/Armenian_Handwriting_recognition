@@ -21,7 +21,8 @@ LABELS = [chr(code) for code in range(0x531, 0x557)]
 LABELS.insert(LABELS.index("Չ"), "ՈՒ")
 # Mashtots uses the uppercase form of yev at numeric class 36.
 LABELS.remove("Ւ")
-LABELS.insert(LABELS.index("Օ"), "ԵՎ")
+ARCHIVE_LABELS = LABELS.copy()
+ARCHIVE_LABELS.insert(36, "ԵՎ")
 PARTITIONS = ("train", "validation", "test")
 FRACTIONS = np.array([0.70, 0.15, 0.15])
 IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff"}
@@ -43,12 +44,15 @@ def archive_images(archive):
         if len(path) != 3 or path[0] != "Train" or not path[1].isdecimal():
             continue
         class_id = int(path[1])
-        if class_id < len(LABELS) and Path(name).suffix.lower() in IMAGE_EXTENSIONS:
-            yield LABELS[class_id], name, f"Train/{class_id}", archive.read(name)
+        if class_id >= len(ARCHIVE_LABELS) or Path(name).suffix.lower() not in IMAGE_EXTENSIONS:
+            continue
+        label = ARCHIVE_LABELS[class_id]
+        if label in LABELS:
+            yield label, name, f"Train/{class_id}", archive.read(name)
 
 
 def scan(samples, writers):
-    preprocessor = ImagePreprocessor()
+    preprocessor = ImagePreprocessor(normalize=False)
     counts = {label: Counter() for label in LABELS}
     formats = Counter()
     rejected = []
@@ -66,7 +70,7 @@ def scan(samples, writers):
             with Image.open(BytesIO(data)) as image:
                 image.load()
                 key = f"{image.format} {image.mode} {image.width}x{image.height}"
-                pixels = preprocessor.preprocess(image)
+                pixels = preprocessor.preprocess(image).squeeze(0).numpy()
         except (OSError, SyntaxError, ValueError, Image.DecompressionBombError) as error:
             rejected.append((relative, label, "decode failure", str(error)))
             counts[label]["corrupt"] += 1
@@ -243,7 +247,7 @@ def prepare(root, output, seed, writer_csv):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, default=Path("data/raw/mashtots-uppercase.zip"))
-    parser.add_argument("--output", type=Path, default=Path("data/processed/mashtots_uppercase"))
+    parser.add_argument("--output", type=Path, default=Path("data/processed/mashtots_uppercase_38"))
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--writers", type=Path, help="CSV with source_path and writer_id columns")
     args = parser.parse_args()

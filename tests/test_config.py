@@ -7,7 +7,7 @@ def test_default_configuration_loads_with_expected_values() -> None:
     """The shared configuration exposes agreed infrastructure defaults."""
     config = ConfigManager().load_default()
 
-    assert config["project"]["num_classes"] == 39
+    assert config["project"]["num_classes"] == 38
     assert config["data"]["image_size"] == [64, 64]
     assert config["training"]["seeds"] == [42, 123, 2026]
     assert config["data"]["split"]["writer_independent"] is False

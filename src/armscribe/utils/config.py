@@ -61,8 +61,8 @@ class ConfigManager:
                 "Configuration is missing required project, data, or training values."
             ) from error
 
-        if num_classes != 39:
-            raise ValueError("project.num_classes must be 39.")
+        if num_classes != 38:
+            raise ValueError("project.num_classes must be 38.")
         if (
             not isinstance(image_size, (list, tuple))
             or len(image_size) != 2

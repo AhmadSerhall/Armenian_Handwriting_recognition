@@ -43,7 +43,7 @@ def parse_arguments() -> argparse.Namespace:
     parser.add_argument(
         "--expected-classes",
         type=int,
-        default=39,
+        default=38,
         help="Expected class count; a mismatch is reported as a warning.",
     )
     parser.add_argument(

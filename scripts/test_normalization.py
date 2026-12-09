@@ -29,10 +29,10 @@ print("Normalized maximum:", normalized.max())
 
 from armscribe.data.preprocessing import ImagePreprocessor
 
-preprocessor = ImagePreprocessor()
+preprocessor = ImagePreprocessor(normalize=False)
 
 with Image.open(image_path) as img:
-    result = preprocessor.preprocess(img)
+    result = preprocessor.preprocess(img).squeeze(0).numpy()
 
 print("Processed shape:", result.shape)
 print("Processed range:", result.min(), result.max())

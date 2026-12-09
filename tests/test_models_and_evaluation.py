@@ -1,4 +1,4 @@
-"""Tests for Week 2 model, split, and shared metric infrastructure."""
+"""Tests for models, dataset splitting, and evaluation metrics."""
 
 import numpy as np
 import torch

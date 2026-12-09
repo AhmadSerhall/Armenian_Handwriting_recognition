@@ -61,9 +61,18 @@ def test_validation_reports_a_class_count_difference_as_warning(tmp_path: Path) 
     class_directory.mkdir()
     _write_image(class_directory / "sample.png", value=120)
 
-    report = validate_dataset_directory(tmp_path, expected_num_classes=39)
+    report = validate_dataset_directory(tmp_path, expected_num_classes=38)
 
     assert report.is_valid
     assert report.total_images == 1
     assert report.class_to_index == {"class-a": 0}
-    assert report.warnings == ("Expected 39 classes but found 1 class folders.",)
+    assert report.warnings == ("Expected 38 classes but found 1 class folders.",)
+
+
+def test_directory_dataset_excludes_yev(tmp_path: Path) -> None:
+    for label in ("Ք", "ԵՎ-Yev", "Օ"):
+        directory = tmp_path / label
+        directory.mkdir()
+        _write_image(directory / "sample.png", value=120)
+    dataset = ArmenianDataset.from_directory(tmp_path)
+    assert dataset.class_to_index == {"Ք": 0, "Օ": 1}
