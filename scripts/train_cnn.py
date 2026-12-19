@@ -35,7 +35,7 @@ def parse_arguments() -> argparse.Namespace:
     parser.add_argument("--learning-rate", type=float, default=0.001)
     parser.add_argument("--max-samples-per-class", type=int, default=100)
     parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--output-dir", type=Path, default=PROJECT_ROOT / "results" / "cnn_no_augmentation")
+    parser.add_argument("--output-dir", type=Path, default=PROJECT_ROOT / "results" / "standalone_cnn")
     return parser.parse_args()
 
 
@@ -83,7 +83,7 @@ def main() -> None:
     ]
     model = ArmenianCNN(num_classes=len(class_names))
     trainer = ModelTrainer(model, learning_rate=arguments.learning_rate)
-    arguments.output_dir.mkdir(parents=True, exist_ok=True)
+    arguments.output_dir.mkdir(parents=True, exist_ok=False)
     checkpoint_path = arguments.output_dir / "best_model.pt"
     history = trainer.train(
         train_loader,

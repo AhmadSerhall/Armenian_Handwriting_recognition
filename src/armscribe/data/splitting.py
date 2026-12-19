@@ -74,11 +74,27 @@ class WriterIndependentSplitter:
             all_writers.update(writers)
 
     def split(self, records: Sequence[SplitRecord]) -> dict[str, list[SplitRecord]]:
-        """Create a future writer-independent split after data inspection."""
+        """Allocate whole writers, balancing sample counts toward the requested fractions."""
         self.validate_records(records)
-        raise NotImplementedError(
-            "Writer-aware split generation will be implemented in Phase 2."
-        )
+        if len({r.sample_id for r in records}) != len(records):
+            raise ValueError("Duplicate sample IDs.")
+        groups = {}
+        for record in records:
+            groups.setdefault(record.writer_id.strip(), []).append(record)
+        if len(groups) < 3:
+            raise ValueError("Three distinct writers are required.")
+        targets = {"train": self.train_proportion, "validation": self.validation_proportion,
+                   "test": self.test_proportion}
+        partitions = {name: [] for name in targets}
+        ordered = sorted(groups, key=lambda w: (-len(groups[w]), w))
+        for i, writer in enumerate(ordered):
+            empty = [p for p, rows in partitions.items() if not rows]
+            choices = empty if len(ordered) - i == len(empty) else list(targets)
+            chosen = max(choices, key=lambda p: targets[p] * len(records) - len(partitions[p]))
+            partitions[chosen].extend(groups[writer])
+        self.validate_partition_writers({p: {r.writer_id.strip() for r in rows}
+                                         for p, rows in partitions.items()})
+        return partitions
 
 
 @dataclass(frozen=True, slots=True)

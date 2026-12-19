@@ -1,84 +1,85 @@
-"""Validate and evaluate independently collected volunteer handwriting samples."""
-
-from __future__ import annotations
-
-import argparse
-import json
+"""Evaluate consented drawings separately from Mashtots, with one row per writer."""
+import csv
+from collections import Counter
+from hashlib import sha256
 from pathlib import Path
+import sys
 
-from core import (
-    EvaluationData,
-    build_external_dataset,
-    default_model_paths,
-    evaluate_cnn,
-    evaluate_knn,
-    load_regular_test_data,
-    validate_augmented_artifacts,
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT), str(ROOT / "src")]
+
+import numpy as np
+import torch
+from PIL import Image
+from model_evaluation.core import evaluate_cnn, evaluate_knn, check_selection, digest
+from model_evaluation.tune_knn import OUTPUT
+from model_augmentation.train_augmented import (
+    ARTIFACTS_DIR, DATASET_DIR, SELECTION_FILE, SPLITS, class_mapping, read_json, write_json,
 )
+from scripts.score_drawings import samples
 
 
-def parse_arguments() -> argparse.Namespace:
-    """Parse volunteer samples and optional model artifact locations."""
-    defaults = default_model_paths()
-    root = Path(__file__).resolve().parent
-    parser = argparse.ArgumentParser(description="Evaluate external volunteer samples.")
-    parser.add_argument("--samples-root", type=Path, default=root / "unseen_samples")
-    parser.add_argument("--dataset-root", type=Path, default=Path(__file__).resolve().parents[1] / "data" / "compressed-dataset")
-    parser.add_argument("--knn-model", type=Path, default=defaults.knn)
-    parser.add_argument("--cnn-model", type=Path, default=defaults.cnn)
-    parser.add_argument("--augmented-model", type=Path, default=defaults.augmented)
-    parser.add_argument("--augmented-artifacts", type=Path, default=defaults.augmented_artifacts)
-    parser.add_argument("--output-dir", type=Path, default=root / "results" / "unseen_writer")
-    return parser.parse_args()
+def read_drawing(path, label):
+    with Image.open(path) as image:
+        if (image.info.get("consent") != "evaluation-v1" or not image.info.get("consent_utc")
+                or image.info.get("confirmed_label") != str(label)):
+            raise ValueError("Consent or label confirmation missing for a volunteer sample.")
+        if image.mode != "L" or image.size != (64, 64):
+            raise ValueError("Expected a prepared canvas drawing.")
+        if sha256(image.tobytes()).hexdigest() != path.stem:
+            raise ValueError("Drawing fingerprint differs from the saved file.")
+        return np.asarray(image, dtype=np.float32) / 255
 
 
-def main() -> None:
-    """Evaluate samples kept separate from training; no split is generated."""
-    arguments = parse_arguments()
-    supported_extensions = {".bmp", ".jpeg", ".jpg", ".png", ".tif", ".tiff"}
-    has_images = arguments.samples_root.is_dir() and any(
-        path.is_file() and path.suffix.lower() in supported_extensions
-        for path in arguments.samples_root.rglob("*")
-    )
-    if not has_images:
-        print(
-            "No volunteer images found. Add labelled samples under "
-            f"{arguments.samples_root} and run this command again."
-        )
+def external_data(root):
+    mapping = class_mapping(DATASET_DIR)
+    records = list(samples(root, mapping))
+    known = set()
+    for split in SPLITS:
+        with (DATASET_DIR / f"{split}.csv").open(encoding="utf-8-sig", newline="") as stream:
+            known.update(row["sha256"] for row in csv.DictReader(stream))
+    images, writers, labels = [], [], []
+    for path, writer, label in records:
+        pixels = read_drawing(path, label)
+        fingerprint = sha256(pixels.tobytes()).hexdigest()
+        if fingerprint in known:
+            raise ValueError("Duplicate drawing or overlap with Mashtots.")
+        known.add(fingerprint)
+        images.append(pixels)
+        labels.append(label)
+        writers.append(writer)
+    return torch.from_numpy(np.stack(images)[:, None]), np.array(labels), np.array(writers)
+
+
+def main():
+    root = ROOT / "data/volunteers"
+    if not any(p.is_file() and not p.name.startswith(".") for p in root.rglob("*")):
+        print("No volunteer drawings yet. No accuracy was calculated.")
         return
-    reference = load_regular_test_data(arguments.dataset_root, max_samples_per_class=0)
-    mapping = reference.dataset.class_to_index
-    cnn_dataset = build_external_dataset(arguments.samples_root, mapping, normalize=True)
-    knn_dataset = build_external_dataset(arguments.samples_root, mapping, normalize=False)
-    cnn_data = EvaluationData(cnn_dataset, list(range(len(cnn_dataset))), reference.class_names)
-    knn_data = EvaluationData(knn_dataset, list(range(len(knn_dataset))), reference.class_names)
-    records = []
-    if arguments.knn_model.is_file():
-        records.append(evaluate_knn(arguments.knn_model, knn_data))
-    if arguments.cnn_model.is_file():
-        records.append(evaluate_cnn(arguments.cnn_model, cnn_data, model_name="cnn"))
-    available, message = validate_augmented_artifacts(arguments.augmented_artifacts, mapping)
-    if available:
-        records.append(evaluate_cnn(arguments.augmented_model, cnn_data, model_name="cnn_augmented"))
-    else:
-        records.append({"model": "cnn_augmented", "status": "pending", "reason": message})
-    regular_metrics_dir = Path(__file__).resolve().parent / "results" / "metrics"
-    for record in records:
-        regular_path = regular_metrics_dir / f"{record['model']}.json"
-        if record.get("status") == "evaluated" and regular_path.is_file():
-            regular = json.loads(regular_path.read_text(encoding="utf-8"))
-            if regular.get("status") == "evaluated":
-                record["regular_test_accuracy"] = regular["accuracy"]
-                record["unseen_minus_regular_accuracy_percentage_points"] = (
-                    100 * (record["accuracy"] - regular["accuracy"])
-                )
-    arguments.output_dir.mkdir(parents=True, exist_ok=True)
-    (arguments.output_dir / "unseen_writer_metrics.json").write_text(
-        json.dumps(records, ensure_ascii=False, indent=2),
-        encoding="utf-8",
-    )
-    print("Volunteer samples were evaluated separately from training data.")
-    print(f"Saved results to: {arguments.output_dir}")
+    x, y, writers = external_data(root)
+    torch.set_num_threads(3)
+    tuning = read_json(OUTPUT / "tuning.json")
+    check_selection(tuning, read_json(SELECTION_FILE))
+    if digest(OUTPUT / "knn.joblib") != tuning["checkpoint_sha256"]:
+        raise ValueError("Wrong KNN artifact")
+    paths = {"knn": OUTPUT / "knn.joblib", "cnn": ROOT / "results/cnn_no_augmentation/best_model.pt",
+             "cnn_augmented": ARTIFACTS_DIR / "cnn_augmented.pth"}
+    result = {"samples": len(y), "writers": int(len(np.unique(writers))),
+              "counts_by_id": np.bincount(y, minlength=38).tolist(), "models": {}}
+    for name, path in paths.items():
+        if digest(path) != read_json(OUTPUT / "metrics" / f"{name}.json")["checkpoint_sha256"]:
+            raise ValueError("Use the same frozen models as the prepared comparison.")
+        scores = (evaluate_knn if name == "knn" else evaluate_cnn)(path, x)
+        correct = scores.argmax(1) == y
+        by_writer = {}
+        for writer in np.unique(writers):
+            mask = writers == writer
+            by_writer[str(writer)] = dict(samples=int(mask.sum()), accuracy=float(correct[mask].mean()),
+                                          counts_by_id=np.bincount(y[mask], minlength=38).tolist())
+        result["models"][name] = dict(accuracy=float(correct.mean()), per_writer=by_writer,
+            mean_writer_accuracy=float(np.mean([v["accuracy"] for v in by_writer.values()])))
+    write_json(root / ".evaluation.json", result)
+    print("Private per-writer results saved inside data/volunteers.")
 
 
 if __name__ == "__main__":

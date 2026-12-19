@@ -1,97 +1,96 @@
-"""Create Week 3 three-model comparison tables and visualizations."""
-
-from __future__ import annotations
-
-import argparse
+"""Produce comparisons only for models scored on the same saved test rows."""
 import csv
-import json
 from pathlib import Path
+import sys
+from statistics import mean, stdev
 
-from visualizations import save_model_comparison
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT), str(ROOT / "src")]
 
-METRICS = (
-    "accuracy",
-    "precision_macro",
-    "recall_macro",
-    "f1_macro",
-    "f1_weighted",
-    "top3_accuracy",
-    "num_samples",
+from model_evaluation.visualizations import (
+    save_model_comparison, save_confusion_plots, save_training_history_comparison, plt, np,
 )
+from model_evaluation.error_analysis import analyze
+from model_evaluation.core import check_selection, digest
+from model_evaluation.tune_knn import OUTPUT
+from model_augmentation.train_augmented import ARTIFACTS_DIR, SELECTION_FILE, read_json, write_json
+from scripts.cnn_experiments import SEEDS
 
 
-def parse_arguments() -> argparse.Namespace:
-    """Parse evaluation results locations."""
-    base = Path(__file__).resolve().parent / "results"
-    parser = argparse.ArgumentParser(description="Compare evaluated ArmScribe models.")
-    parser.add_argument("--metrics-dir", type=Path, default=base / "metrics")
-    parser.add_argument("--output-dir", type=Path, default=base)
-    return parser.parse_args()
+def compare(records):
+    base = records["cnn"]
+    selection = read_json(SELECTION_FILE)
+    for name, record in records.items():
+        check_selection(record, selection)
+        if (record["model"] != name or record["expected"] != base["expected"]
+                or record["class_names"] != base["class_names"] or len(record["expected"]) != 5040):
+            raise ValueError(f"Incompatible evaluation rows for {name}")
+    return 100 * (base["accuracy"] - records["knn"]["accuracy"])
 
 
-def main() -> None:
-    """Build comparison artifacts from saved evaluation records."""
-    arguments = parse_arguments()
-    records = []
-    for model in ("knn", "cnn", "cnn_augmented"):
-        path = arguments.metrics_dir / f"{model}.json"
-        if path.is_file():
-            records.append(json.loads(path.read_text(encoding="utf-8")))
-        else:
-            records.append({"model": model, "status": "pending", "reason": "no record"})
-    arguments.output_dir.mkdir(parents=True, exist_ok=True)
-    with (arguments.output_dir / "comparison.csv").open("w", newline="", encoding="utf-8") as file:
-        writer = csv.DictWriter(file, fieldnames=("model", "status", *METRICS, "reason"))
+def paired_plot(records, plots):
+    scores = {name: [100*records[f"{name}_{s}"]["accuracy"] for s in SEEDS]
+              for name in ("baseline", "augmented")}
+    gains = np.subtract(scores["augmented"], scores["baseline"])
+    fig, (ax, diff) = plt.subplots(1, 2, figsize=(11, 5), layout="constrained")
+    for i, (name, values) in enumerate(scores.items()):
+        offset = i * 0.38 - 0.19
+        bars = ax.bar(np.arange(4)+offset, values+[mean(values)], 0.38, label=name.title(),
+                      color=["#24506a", "#158477"][i])
+        ax.errorbar(3+offset, mean(values), yerr=stdev(values), color="black", capsize=4)
+        ax.bar_label(bars, labels=[f"{x:.1f}" for x in values]+[""], fontsize=9, padding=2)
+    ax.set(title="Test accuracy by seed", ylabel="Accuracy (%)", ylim=(0, 105),
+           xticks=range(4), xticklabels=[*map(str, SEEDS),"Mean ± SD"])
+    ax.legend(loc="lower left")
+    bars = diff.bar([*map(str, SEEDS),"Mean"], [*gains, mean(gains)],
+                    color=["#b34b32" if g < 0 else "#158477" for g in [*gains, mean(gains)]])
+    diff.axhline(0, color="#465263", linewidth=1)
+    diff.axhline(5, color="#24506a", ls="--", label="Five-point target")
+    diff.bar_label(bars, fmt="%+.2f", padding=3)
+    diff.set(title="Effect of augmentation", ylabel="Change in percentage points",
+             ylim=(min(-1,min(gains)-3),max(7,max(gains)+3)))
+    diff.legend()
+    fig.savefig(plots / "augmentation.png", dpi=160)
+    plt.close(fig)
+    return dict(seeds=list(SEEDS), accuracy_percent=scores, gain_pp=gains.tolist(),
+                mean_gain_pp=mean(gains), sample_sd_pp=stdev(gains))
+
+
+def main():
+    from matplotlib import font_manager
+    font = Path("C:/Windows/Fonts/sylfaen.ttf")
+    if font.exists():
+        font_manager.fontManager.addfont(str(font))
+        plt.rcParams["font.family"] = font_manager.FontProperties(fname=str(font)).get_name()
+        plt.rcParams["axes.unicode_minus"] = False
+    names = ["knn", "cnn", "cnn_augmented"]
+    runs = names + [f"{v}_{s}" for s in SEEDS for v in ("baseline","augmented")]
+    records = {n: read_json(OUTPUT / "metrics" / f"{n}.json") for n in runs}
+    advantage = compare(records)
+    plots = OUTPUT / "plots"
+    plots.mkdir(exist_ok=True)
+    for model in names:
+        save_confusion_plots(records[model], plots)
+        analyze(records[model], OUTPUT / "reports")
+    save_model_comparison([records[n] for n in names], plots)
+    history = read_json(Path("results/cnn_no_augmentation/metrics.json"))["history"]
+    aug = read_json(ARTIFACTS_DIR / "training_history.json")
+    histories = {"CNN": {}, "Augmented CNN": {}}
+    for split in ("train", "validation"):
+        for metric in ("loss", "accuracy"):
+            key = f"{split}_{metric}"
+            histories["CNN"][key] = [item[metric] for item in history[split]]
+            histories["Augmented CNN"][key] = aug[key.replace("validation_", "val_")]
+    save_training_history_comparison(histories, plots)
+    paired = paired_plot(records, plots)
+    write_json(OUTPUT / "comparison.json", dict(cnn_advantage_pp=advantage, matched=paired))
+    columns = ["model","num_samples","correct","accuracy","precision_macro","recall_macro",
+               "f1_macro","precision_weighted","recall_weighted","f1_weighted","top3_accuracy"]
+    with (OUTPUT / "comparison.csv").open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.DictWriter(stream, fieldnames=columns, extrasaction="ignore")
         writer.writeheader()
-        for record in records:
-            writer.writerow({key: record.get(key) for key in writer.fieldnames})
-    evaluated = [record for record in records if record.get("status") == "evaluated"]
-    save_model_comparison(evaluated, arguments.output_dir / "plots")
-    cnn = next((record for record in records if record["model"] == "cnn" and record["status"] == "evaluated"), None)
-    augmented = next((record for record in records if record["model"] == "cnn_augmented" and record["status"] == "evaluated"), None)
-    improvement = None if not cnn or not augmented else 100 * (augmented["accuracy"] - cnn["accuracy"])
-    summary = {
-        "models": [{key: record.get(key) for key in ("model", "status", *METRICS, "reason")} for record in records],
-        "cnn_to_augmented_accuracy_improvement_percentage_points": improvement,
-    }
-    (arguments.output_dir / "comparison.json").write_text(
-        json.dumps(summary, ensure_ascii=False, indent=2),
-        encoding="utf-8",
-    )
-    lines = [
-        "# Week 3 Experimental Comparison",
-        "",
-        "| Model | Status | Accuracy | Macro precision | Macro recall | Macro F1 | Weighted F1 | Top-3 accuracy | Samples |",
-        "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
-    ]
-    for record in records:
-        if record.get("status") == "evaluated":
-            lines.append(
-                f"| {record['model']} | evaluated | {record['accuracy']:.4f} | "
-                f"{record['precision_macro']:.4f} | {record['recall_macro']:.4f} | "
-                f"{record['f1_macro']:.4f} | {record['f1_weighted']:.4f} | "
-                f"{record['top3_accuracy']:.4f} | {record['num_samples']} |"
-            )
-        else:
-            lines.append(f"| {record['model']} | {record.get('status')} | unavailable | unavailable | unavailable | unavailable | unavailable | unavailable | unavailable |")
-    lines.extend(
-        [
-            "",
-            "## CNN augmentation comparison",
-            "",
-            (
-                f"Augmented CNN improvement over standard CNN: {improvement:.2f} percentage points."
-                if improvement is not None
-                else "Augmented CNN improvement is unavailable until valid Melissa artifacts are evaluated."
-            ),
-            "",
-            "All regular-test results use the deterministic class-stratified split; they are not unseen-writer results.",
-        ]
-    )
-    reports_dir = arguments.output_dir / "reports"
-    reports_dir.mkdir(parents=True, exist_ok=True)
-    (reports_dir / "comparison.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
-    print(f"Saved comparison artifacts to: {arguments.output_dir}")
+        writer.writerows(records.values())
+    print(f"CNN advantage {advantage:.2f} points. Mean augmentation gain {paired['mean_gain_pp']:+.2f} points.")
 
 
 if __name__ == "__main__":
