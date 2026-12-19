@@ -39,7 +39,7 @@ def parse_arguments() -> argparse.Namespace:
     parser.add_argument(
         "--output-dir",
         type=Path,
-        default=PROJECT_ROOT / "results" / "knn",
+        default=PROJECT_ROOT / "results" / "standalone_knn",
     )
     return parser.parse_args()
 
@@ -94,7 +94,7 @@ def main() -> None:
     result = evaluator.evaluate(labels[splits.test], predictions, class_names)
     errors = ErrorAnalyzer().analyze(labels[splits.test], predictions)
 
-    arguments.output_dir.mkdir(parents=True, exist_ok=True)
+    arguments.output_dir.mkdir(parents=True, exist_ok=False)
     joblib.dump(classifier.estimator, arguments.output_dir / "knn_model.joblib")
     (arguments.output_dir / "metrics.json").write_text(
         json.dumps(

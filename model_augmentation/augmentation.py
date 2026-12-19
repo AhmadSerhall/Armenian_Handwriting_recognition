@@ -15,6 +15,9 @@ class AugmentationConfig:
     translation_y: float = 2.0
     scale_delta: float = 0.06
     noise_std: float = 0.015
+    brightness: float = 0.0
+    blur_probability: float = 0.0
+    probability: float = 1.0
 
     def __post_init__(self):
         limits = {
@@ -23,6 +26,9 @@ class AugmentationConfig:
             "translation_y": 5,
             "scale_delta": 0.15,
             "noise_std": 0.05,
+            "brightness": 0.15,
+            "blur_probability": 1.0,
+            "probability": 1.0,
         }
         for name, limit in limits.items():
             value = getattr(self, name)
@@ -48,6 +54,7 @@ class HandwritingAugmentation:
         if images.device.type != "cpu" or images.dtype != torch.float32:
             raise ValueError("Expected CPU float32 images.")
 
+        original = images
         config = self.config
         if any((config.rotation_degrees, config.translation_x,
                 config.translation_y, config.scale_delta)):
@@ -67,9 +74,21 @@ class HandwritingAugmentation:
             grid = F.affine_grid(affine, images.shape, align_corners=False)
             images = F.grid_sample(images, grid, align_corners=False)
 
+        shape = (len(images), 1, 1, 1)
+        if config.brightness:
+            gain = 1 + (torch.rand(shape, generator=self.generator) * 2 - 1) * config.brightness
+            images = images * gain
+        if config.blur_probability:
+            mask = torch.rand(shape, generator=self.generator) < config.blur_probability
+            kernel = images.new_tensor([1, 2, 1]) / 4
+            blurred = F.conv2d(images, torch.outer(kernel, kernel)[None, None], padding=1)
+            images = torch.where(mask, blurred, images)
         if config.noise_std:
             noise = torch.randn(images.shape, generator=self.generator, dtype=images.dtype)
             images = images + noise * config.noise_std
+        if config.probability < 1:
+            apply = torch.rand(shape, generator=self.generator) < config.probability
+            images = torch.where(apply, images, original)
         return images.clamp(0, 1)
 
     def collate(self, samples):
