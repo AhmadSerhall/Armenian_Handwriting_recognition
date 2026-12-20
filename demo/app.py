@@ -1,6 +1,7 @@
 """Aybloom's interactive Armenian handwriting recognition application."""
 
 from base64 import b64encode
+from io import BytesIO
 import json
 from hashlib import sha256
 from datetime import datetime
@@ -107,11 +108,36 @@ def metric_card(value, label):
 
 
 def feature_card(symbol, title, description):
-    st.markdown(
-        f'<div class="feature-card"><div class="feature-icon">{escape(symbol)}</div>'
-        f'<div class="feature-title">{escape(title)}</div>'
-        f'<div class="feature-copy">{escape(description)}</div></div>',
-        unsafe_allow_html=True,
+    st.html(
+        f"""
+        <div class="feature-card"><div class="feature-body">
+            <div class="feature-icon">{escape(symbol)}</div>
+            <div class="feature-title">{escape(title)}</div>
+            <div class="feature-copy">{escape(description)}</div>
+        </div></div>
+        <script>
+          (() => {{
+          const cards = [...document.querySelectorAll('.feature-card')];
+          const equalize = () => {{
+            const heights = cards.map(card => {{
+              const style = getComputedStyle(card);
+              return card.firstElementChild.offsetHeight + parseFloat(style.paddingTop)
+                + parseFloat(style.paddingBottom) + card.offsetHeight - card.clientHeight;
+            }});
+            const height = Math.max(...heights) + 'px';
+            cards.forEach(card => card.style.setProperty('--explore-height', height));
+          }};
+          const observer = new ResizeObserver(equalize);
+          cards.forEach(card => {{
+            card.sizeObserver?.disconnect();
+            card.sizeObserver = observer;
+            observer.observe(card.firstElementChild);
+          }});
+          equalize();
+          }})();
+        </script>
+        """,
+        unsafe_allow_javascript=True,
     )
 
 
@@ -186,6 +212,35 @@ def letter_name(letter):
     return "Ou" if letter == "ՈՒ" else unicode_name(letter).split()[-1].title()
 
 
+def zoom_image(image, label, width="stretch"):
+    """Show an image-only trigger and a keyboard-accessible fullscreen dialog."""
+    buffer = BytesIO()
+    image.save(buffer, format="PNG")
+    src = "data:image/png;base64," + b64encode(buffer.getvalue()).decode("ascii")
+    title = escape(label)
+    st.html(
+        f"""
+        <div class="zoom-image">
+          <button type="button" aria-label="Enlarge {title}" aria-haspopup="dialog">
+            <img src="{src}" alt="{title}">
+          </button>
+          <dialog aria-label="{title}">
+            <button type="button" aria-label="Close enlarged image">×</button>
+            <img src="{src}" alt="{title}">
+          </dialog>
+        </div>
+        <script>
+          document.querySelectorAll('.zoom-image').forEach(root => {{
+            const dialog = root.querySelector('dialog');
+            root.querySelector('button').onclick = () => dialog.showModal();
+            dialog.onclick = () => dialog.close();
+          }});
+        </script>
+        """,
+        width=width, unsafe_allow_javascript=True,
+    )
+
+
 def render_prediction(result, compact=False):
     st.markdown(
         f'<div class="prediction-box"><div class="prediction-letter">{escape(result["letter"])}</div>'
@@ -206,7 +261,8 @@ def render_prediction(result, compact=False):
     if not compact:
         st.divider()
         preview, description = st.columns([1, 2])
-        preview.image(result["preview"], width="stretch")
+        with preview:
+            zoom_image(result["preview"], "Model input")
         description.markdown("**Model input**")
         description.caption("64 × 64 grayscale image after preprocessing.")
     if "grad_cam" in result:
@@ -345,7 +401,8 @@ def compare_predictions(results):
     st.markdown('<div class="model-grid">' + "".join(cards) + '</div>', unsafe_allow_html=True)
     st.caption("Top three per model. CNN scores and k-NN neighbor votes use different scales.")
     with st.expander("Shared input and Grad-CAM"):
-        st.image(st.session_state.prepared_input, caption="Shared input", width=100)
+        zoom_image(st.session_state.prepared_input, "Shared input", width=100)
+        st.caption("Shared input")
         for name, result in results.items():
             if "grad_cam" in result:
                 st.image(result["grad_cam"], caption=name, width=180)
@@ -374,7 +431,8 @@ def show_examples(letter, mapping, count=3, offset=0):
         return
     with st.container(horizontal=True, gap="small", horizontal_alignment="center"):
         for i in range(min(count, len(samples))):
-            st.image(samples[(offset + i) % len(samples)], width=88)
+            zoom_image(samples[(offset + i) % len(samples)],
+                       f"Handwritten {letter} example {offset + i + 1}", width=88)
 
 
 def practice_letter(letter):
@@ -392,7 +450,7 @@ def learn_page(letters, mapping):
     printed, examples = st.columns([1, 2])
     with printed:
         target_card(letter, letter_name(letter))
-        st.button("Practice this letter", type="primary", width="stretch",
+        st.button("Practice this letter", key="learn_practice", type="primary", width="stretch",
                   on_click=practice_letter, args=(letter,))
     with examples:
         with st.container(border=True):
@@ -515,7 +573,7 @@ def recognition_page(letters, mapping, practice=False):
                     unsafe_allow_html=True,
                 )
                 target_card(state.target, f"Target letter · {letter_name(state.target)}")
-                with st.expander("Handwriting examples"):
+                with st.container(key="practice_examples"), st.expander("Handwriting examples"):
                     show_examples(state.target, mapping)
             else:
                 panel_heading("Your handwriting", "Use the canvas or upload a tightly framed image.")
