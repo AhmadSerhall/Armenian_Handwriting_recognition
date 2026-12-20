@@ -15,6 +15,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "src")]
 
+from demo.learning import FREE, RANDOM, FOCUS, PracticeLog, training_examples
 from demo.collection import new_writer, progress, save_sample
 from demo.components.drawing_pad import draw_letter
 from demo.components.model_predictions import (
@@ -25,7 +26,7 @@ from demo.components.model_predictions import (
 LOGO = ROOT / "src/assets/aybloom logo.png"
 AUDIT_PATH = ROOT / "data/processed/mashtots_uppercase_38/audit.json"
 VOLUNTEER_ROOT = ROOT / "data/volunteers"
-PAGES = ("Home", "Recognize", "Practice", "Contribute")
+PAGES = ("Home", "Recognize", "Learn", "Practice", "Contribute")
 
 
 @st.cache_resource
@@ -48,9 +49,8 @@ def initialize_session(letters):
     state.setdefault("navigation", "Home")
     state.setdefault("round_id", 0)
     state.setdefault("target", letters[0])
-    state.setdefault("score", 0)
-    state.setdefault("attempts", 0)
-    state.setdefault("answered", False)
+    state.setdefault("log", PracticeLog())
+    state.setdefault("retry_id", 0)
     state.setdefault("writer", new_writer())
     state.setdefault("prediction_history", [])
 
@@ -153,7 +153,10 @@ def home_page(audit):
             metric_card(value, label)
 
     st.markdown("#### Explore Aybloom")
-    recognize, practice, contribute = st.columns(3)
+    recognize, learn, practice, contribute = st.columns(4)
+    with learn:
+        feature_card("Դ", "Learn letters", "Compare printed letters with examples of real handwriting.")
+        st.button("Open learning", width="stretch", on_click=navigate, args=("Learn",))
     with recognize:
         feature_card("Ա", "Recognize letters", "Draw on the canvas or upload an image to see the model's three best predictions.")
         st.button("Open recognition", width="stretch", on_click=navigate, args=("Recognize",))
@@ -284,7 +287,6 @@ def select_target(letter):
     state = st.session_state
     state.target = letter
     state.round_id += 1
-    state.answered = False
 
 
 def close_picker():
@@ -304,12 +306,15 @@ def letter_picker(letters):
                 st.rerun()
 
 
-def practice_header(letters):
+def practice_header(letters, title="Your handwriting"):
     index = letters.index(st.session_state.target)
     with st.container(key="practice_header", horizontal=True, vertical_alignment="center",
                       horizontal_alignment="distribute"):
-        st.markdown('<div class="panel-heading">Your handwriting</div>',
+        st.markdown(f'<div class="panel-heading">{title}</div>',
                     unsafe_allow_html=True, width="content")
+        if title == "Your handwriting" and st.session_state.practice_mode != FREE:
+            st.button("Next challenge →", type="primary", on_click=challenge_round, args=(letters,))
+            return
         with st.container(horizontal=True, wrap=False, width="content", gap="xxsmall",
                           key="letter_controls", vertical_alignment="center"):
             st.button("←", key="previous_practice_letter", help="Previous letter",
@@ -356,18 +361,134 @@ def target_card(letter, title):
     )
 
 
+@st.cache_data(show_spinner="Loading handwriting examples…")
+def gallery(classes):
+    return training_examples(AUDIT_PATH.with_name("train.npz"), classes)
+
+
+def show_examples(letter, mapping, count=3, offset=0):
+    try:
+        samples = gallery(len(mapping))[mapping[letter]]
+    except (OSError, ValueError, KeyError) as error:
+        st.warning(f"Training examples unavailable. {error}")
+        return
+    with st.container(horizontal=True, gap="small", horizontal_alignment="center"):
+        for i in range(min(count, len(samples))):
+            st.image(samples[(offset + i) % len(samples)], width=88)
+
+
+def practice_letter(letter):
+    st.session_state.practice_mode = FREE
+    select_target(letter)
+    navigate("Practice")
+
+
+def learn_page(letters, mapping):
+    state = st.session_state
+    page_heading("Learn", "From print to handwriting",
+                 "Compare a printed capital with real examples from the Mashtots training set.")
+    practice_header(letters, "Explore letters")
+    letter = state.target
+    printed, examples = st.columns([1, 2])
+    with printed:
+        target_card(letter, letter_name(letter))
+        st.button("Practice this letter", type="primary", width="stretch",
+                  on_click=practice_letter, args=(letter,))
+    with examples:
+        with st.container(border=True):
+            panel_heading("Handwritten examples", "Look at where the strokes meet and how the proportions vary.")
+            if st.button("Show other examples"):
+                state.example_offset = (state.get("example_offset", 0) + 6) % 12
+            show_examples(letter, mapping, 6, state.get("example_offset", 0))
+
+
+def challenge_round(letters):
+    state = st.session_state
+    select_target(state.log.challenge(state.practice_mode, letters, state.target))
+
+
+def reset_practice():
+    state = st.session_state
+    state.log = PracticeLog()
+    state.practice_mode = FREE
+    select_target(state.target)
+
+
+def practice_dashboard(letters):
+    state = st.session_state
+    log = state.log
+    modes = [FREE, RANDOM, FOCUS]
+    mode = st.radio("Practice mode", modes, horizontal=True, key="practice_mode",
+                    on_change=challenge_round, args=(letters,))
+    if mode == FOCUS and not log.difficult():
+        st.caption("No missed targets yet. Random challenges will start your practice list.")
+    elif mode == FOCUS:
+        st.caption("Practice up to five letters with the lowest first-attempt match rates.")
+    elif mode == RANDOM:
+        st.caption("Each new challenge picks a different letter at random.")
+    total, hits = log.attempts.total(), log.matches.total()
+    with st.container(key="practice_controls"):
+        stats = [(hits, "Correct"), (total, "Attempts"),
+                 (f"{hits / total:.0%}" if total else "—", "Accuracy"),
+                 (log.streak, "Current streak"), (log.best, "Best streak")]
+        for col, (value, label) in zip(st.columns(5), stats):
+            with col:
+                metric_card(value, label)
+    st.caption("Only the first prediction per round counts. Scores reflect model agreement across this session.")
+    if total:
+        with st.expander(f"Session progress · {len(log.attempts)} of {len(letters)} letters attempted"):
+            st.progress(len(log.attempts) / len(letters))
+            ranked = log.ranked()
+            st.write("Highest match rate", " · ".join(
+                k for k in ranked if log.matches[k] * log.attempts[ranked[-1]]
+                == log.matches[ranked[-1]] * log.attempts[k]))
+            st.dataframe([{"Letter": k, "Name": letter_name(k), "Attempts": log.attempts[k],
+                           "Correct": log.matches[k], "Accuracy": f"{log.matches[k]/log.attempts[k]:.1%}"}
+                          for k in ranked], hide_index=True)
+            if log.confusions:
+                st.markdown("**Most frequent mismatches · target → prediction**")
+                for (target, guess), n in log.confusions.most_common(3):
+                    st.write(f"{target} → {guess} · {n} times")
+            st.button("Reset practice progress", on_click=reset_practice)
+        if log.difficult():
+            with st.container(horizontal=True, vertical_alignment="center"):
+                st.markdown("**Recommended practice**", width="content")
+                for k in log.difficult()[:3]:
+                    st.button(f"{k} · {letter_name(k)}", key=f"review_{k}",
+                              on_click=practice_letter, args=(k,))
+
+
+def practice_feedback(result, mapping):
+    state = st.session_state
+    target, guess = state.target, result["letter"]
+    if state.log.record(state.round_id, target, guess):
+        st.rerun()
+    if target == guess:
+        st.success("Match! The model recognized the target letter.")
+    else:
+        top = [letter for letter, _ in result["top_three"]]
+        rank = f"ranked #{top.index(target)+1}" if target in top else "outside the top three"
+        st.info(f"The target was {rank}. The model can misread handwriting.")
+        for column, label, letter in zip(st.columns(2), ("Target", "Model read"), (target, guess)):
+            with column:
+                target_card(letter, f"{label} · {letter_name(letter)}")
+                show_examples(letter, mapping, 2)
+        st.caption("Compare the handwritten forms above. Retry without changing your score.")
+    st.button("Try again", on_click=retry, width="stretch")
+
+
+def retry():
+    state = st.session_state
+    state.retry_id += 1
+
+
 def recognition_page(letters, mapping, practice=False):
     state = st.session_state
     MODEL_PATHS["Augmented CNN"] = augmented_path()
     if practice:
         page_heading("Learn & practice", "Practice your handwriting",
                      "Write the target letter and see how the model reads your attempt.")
-        with st.container(key="practice_controls"):
-            score_col, attempt_col = st.columns(2, gap="medium")
-            with score_col:
-                metric_card(state.score, "Correct first attempts")
-            with attempt_col:
-                metric_card(state.attempts, "Rounds attempted")
+        practice_dashboard(letters)
     else:
         page_heading("Recognition studio", "What letter did you write?",
                      "Draw or upload one Armenian capital on a plain background.")
@@ -394,9 +515,13 @@ def recognition_page(letters, mapping, practice=False):
                     unsafe_allow_html=True,
                 )
                 target_card(state.target, f"Target letter · {letter_name(state.target)}")
+                with st.expander("Handwriting examples"):
+                    show_examples(state.target, mapping)
             else:
                 panel_heading("Your handwriting", "Use the canvas or upload a tightly framed image.")
             key = f"{'Practice' if practice else 'Recognize'}_{state.round_id}"
+            if practice:
+                key += f"_{state.retry_id}"
             try:
                 source = image_input(key)
                 if source is not None:
@@ -425,18 +550,7 @@ def recognition_page(letters, mapping, practice=False):
                 st.warning(result["error"])
             else:
                 if practice:
-                    correct = result["letter"] == state.target
-                    if not state.answered:
-                        state.attempts += 1
-                        state.score += int(correct)
-                        state.answered = True
-                        st.rerun()
-                    if correct:
-                        st.success("Correct! Try the next letter.")
-                    else:
-                        st.info(f"The model read {result['letter']} ({letter_name(result['letter'])}). "
-                                f"The target was {state.target} ({letter_name(state.target)}). "
-                                "The model can misread handwriting.")
+                    practice_feedback(result, mapping)
                 render_prediction(result)
     if not practice:
         prediction_history()
@@ -529,6 +643,8 @@ def main():
         home_page(audit)
     elif page == "Recognize":
         recognition_page(letters, mapping)
+    elif page == "Learn":
+        learn_page(letters, mapping)
     elif page == "Practice":
         recognition_page(letters, mapping, practice=True)
     else:
