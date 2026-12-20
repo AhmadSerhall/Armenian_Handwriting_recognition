@@ -52,19 +52,41 @@ h1, h2, h3 {color: var(--ink) !important;}
     border: 1px solid #e4d2bc; border-radius: 23px; padding: 34px 38px; overflow: hidden; margin-bottom: 12px;}
 .hero .page-title {font-size: clamp(36px, 5.2vw, 65px);}
 .hero .page-description {max-width: 500px; margin-bottom: 0;}
-.hero-art {display: grid; place-items: center; justify-self: center; width: 100%;
-    max-width: 300px; min-height: 220px; position: relative;}
-.hero-art::before, .hero-art::after {content: ""; position: absolute; border-radius: 50%;
-    border: 1px solid #d3b48f; width: 195px; height: 195px; transform: rotate(-18deg);}
-.hero-art::after {width: 240px; height: 240px; border-style: dashed; opacity: .6;}
+.hero-art {display: grid; justify-items: center; align-content: center; justify-self: center;
+    width: 100%; max-width: 300px; gap: 10px;}
+.hero-emblem {display: grid; place-items: center; position: relative; width: 240px; height: 240px;}
+.hero-emblem::before, .hero-emblem::after {content: ""; position: absolute; border-radius: 50%;
+    border: 1px solid #d3b48f; width: 195px; height: 195px;}
+.hero-emblem::after {width: 240px; height: 240px; border-style: dashed; opacity: .6;}
 .hero-letter {font-size: clamp(106px, 13vw, 182px); color: var(--wine); z-index: 1;
     font-family: "Sylfaen", "Noto Serif Armenian", Georgia, serif; font-weight: 700; line-height: 1;}
-.hero-art-caption {color: #916f49; position: absolute; bottom: 7px; z-index: 2;
-    font-size: 11px; letter-spacing: 2px; text-transform: uppercase; background: #f0e5d4; padding: 4px 12px;}
+.hero-art-caption {color: #805e3d; font-family: "Sylfaen", "Noto Serif Armenian", Georgia, serif;
+    font-size: 16px; letter-spacing: 1px; line-height: 1.5; font-weight: 600; white-space: nowrap;}
 .metric-card {background: var(--card); border: 1px solid var(--line); border-radius: 13px;
     padding: 17px 20px; min-height: 99px; box-sizing: border-box;}
+.metric-card, .feature-card {
+    transition: transform 200ms ease, border-color 200ms ease, box-shadow 200ms ease;
+    transform-origin: center;}
+@media (hover: hover) and (pointer: fine) {
+    .metric-card:hover, .feature-card:hover {transform: translateY(-3px) scale(1.018); border-color: #be947d;
+        box-shadow: 0 0 0 2px rgba(167,124,67,.13), 0 9px 22px rgba(119,47,58,.10);}
+}
+@media (prefers-reduced-motion: reduce) {
+    .metric-card, .feature-card {transition: none;}
+    .metric-card:hover, .feature-card:hover {transform: none;}
+}
 .metric-value {font: 700 32px Georgia, serif; color: var(--wine); line-height: 1.15;}
 .metric-caption {font-size: 13px; color: var(--muted); margin-top: 5px;}
+.st-key-practice_controls {margin-bottom: 24px;}
+.st-key-practice_header [data-testid="stColumn"]:last-child {min-width: 44px;}
+.st-key-next_practice_letter {display: flex; justify-content: flex-end; width: 100%;}
+.st-key-next_practice_letter [data-testid="stButton"] {display: flex; justify-content: flex-end; width: 100%;}
+.st-key-next_practice_letter button[kind="primary"] {
+    width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0;
+    border-radius: 50%; margin-left: auto; font-weight: 650; box-shadow: 0 3px 9px rgba(119,47,58,.15);
+    transition: background 180ms ease, box-shadow 180ms ease;}
+.st-key-next_practice_letter button p {font-size: 23px; line-height: 1;}
+.st-key-next_practice_letter button[kind="primary"]:hover {box-shadow: 0 6px 15px rgba(119,47,58,.22);}
 .feature-card {background: var(--card); border: 1px solid var(--line); border-radius: 13px;
     padding: 20px; min-height: 148px; box-sizing: border-box; margin-bottom: 8px;}
 .feature-icon {font-family: "Sylfaen", Georgia, serif; font-size: 25px; color: var(--wine); line-height: 1;}
@@ -72,7 +94,8 @@ h1, h2, h3 {color: var(--ink) !important;}
 .feature-copy {font-size: 14px; color: var(--muted); line-height: 1.55; margin-top: 5px;}
 [data-testid="stVerticalBlockBorderWrapper"] {border-color: var(--line) !important; border-radius: 17px !important;}
 [data-testid="stVerticalBlockBorderWrapper"]:has(.panel-heading) {background: var(--card);}
-[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .panel-heading) {
+[data-testid="stVerticalBlock"]:has(> [data-testid="stElementContainer"] .panel-heading),
+.st-key-handwriting_panel {
     background: var(--card); border-color: var(--line) !important; border-radius: 17px !important;
 }
 .panel-heading {font-size: 20px; font-weight: 700; letter-spacing: -.3px; color: var(--ink); margin: 3px 0 2px;}
@@ -82,8 +105,9 @@ h1, h2, h3 {color: var(--ink) !important;}
 .confidence-value {color: var(--wine); font: 700 27px Georgia, serif; text-align: center; margin: 5px 0;}
 .confidence-label {color: var(--muted); text-align: center; font-size: 13px; margin-bottom: 16px;}
 .prediction-box {border: 1px solid #ecdfd0; border-radius: 14px; background: #f9f2e9; padding: 12px;}
+.st-key-prediction_panel .panel-description {margin-bottom: 14px;}
 .empty-result {border-radius: 14px; border: 1px dashed #d8c7b5; background: #fbf8f2;
-    text-align: center; padding: 38px 14px; margin: 8px 0;}
+    text-align: center; padding: 34px 14px; margin: 0 0 14px;}
 .empty-result-symbol {font: 75px "Sylfaen", Georgia, serif; color: #bda98f; line-height: 1.25;}
 .empty-result-title {color: var(--ink); font-weight: 700; margin: 10px 0 7px;}
 .empty-result-copy {color: var(--muted); font-size: 13px; line-height: 1.55;}
@@ -111,10 +135,13 @@ button[kind="secondary"] {border-color: #dacebf !important; border-radius: 9px !
 @media (max-width: 700px) {
     [data-testid="stMainBlockContainer"] {padding: 4rem 1rem 2rem;}
     .hero {grid-template-columns: 1fr; padding: 26px 22px;}
-    .hero-art {min-height: 155px; margin-top: 20px;}
-    .hero-art::before {width: 125px; height: 125px;}
-    .hero-art::after {width: 160px; height: 160px;}
+    .hero-art {margin-top: 20px; gap: 8px;}
+    .hero-emblem {width: 160px; height: 160px;}
+    .hero-emblem::before {width: 125px; height: 125px;}
+    .hero-emblem::after {width: 160px; height: 160px;}
     .hero-letter {font-size: 110px;}
-    .hero-art-caption {bottom: -2px;}
+    .hero-art-caption {font-size: 15px;}
+    .st-key-practice_controls {margin-bottom: 20px;}
+    .st-key-practice_header [data-testid="stHorizontalBlock"] {flex-wrap: nowrap;}
     .feature-card {min-height: auto;}
 }

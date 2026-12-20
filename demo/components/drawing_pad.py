@@ -16,6 +16,13 @@ def draw_letter(key: str) -> io.BytesIO | None:
         "armenian_handwriting",
         html="""
         <div class="pad">
+          <div class="tools">
+            <button id="ink" type="button" aria-pressed="true">Pen</button>
+            <button id="eraser" type="button" aria-pressed="false">Eraser</button>
+            <button id="undo" type="button" disabled>Undo</button>
+            <label for="brush">Brush <output id="brush-value">20</output> px</label>
+            <input id="brush" type="range" min="6" max="48" value="20" aria-label="Brush size">
+          </div>
           <div class="canvas-wrap">
             <canvas width="512" height="512" aria-label="Draw an Armenian letter"></canvas>
           </div>
@@ -34,6 +41,13 @@ def draw_letter(key: str) -> io.BytesIO | None:
         canvas {display: block; width: 100%; height: auto; aspect-ratio: 1;
                 touch-action: none; cursor: crosshair; background: white;}
         .actions {display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap;}
+        .tools {display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:0 0 14px;}
+        .tools button {padding:7px 12px; min-height:36px; background:#faf6ef;
+                       border-color:#dfd4c5; color:#59473b;}
+        .tools button[aria-pressed="true"] {background:#772f3a; color:white; border-color:#772f3a;}
+        .tools button:disabled {opacity:.45; cursor:default;}
+        .tools label {font-size:12px; color:#766a60; white-space:nowrap;}
+        .tools input {width:100px; flex:1; min-width:70px; accent-color:#772f3a;}
         button {padding: 13px 20px; border: 1px solid transparent; border-radius: 9px;
                 cursor: pointer; font: inherit; font-size: 14px; font-weight: 650;
                 min-height: 44px; transition: background .18s ease;}
@@ -44,7 +58,7 @@ def draw_letter(key: str) -> io.BytesIO | None:
         #clear {background: #faf6ef; color: #59473b; border-color: #dfd4c5;}
         #clear:hover {background: #f0e5d6;}
         .hint {margin: 11px 0 0; color: #766a60; text-align: center; font-size: 12px;}
-        @media (max-width: 420px) {button {width: 100%;} #read {flex-basis: 100%;}}
+        @media (max-width: 420px) {.actions button {width: 100%;} #read {flex-basis: 100%;}}
         """,
         js="""
         export default function({parentElement, setStateValue}) {
@@ -58,8 +72,38 @@ def draw_letter(key: str) -> io.BytesIO | None:
             clear();
             canvas.dataset.ready = 'yes';
           }
-          ctx.strokeStyle = '#171717';
-          ctx.lineWidth = 20;
+          // Preserve drawing tool state across Streamlit rerenders.
+          const drawing = canvas.drawingTools ??= { history: [], mode: 'ink', size: 20 };
+          const undo = parentElement.querySelector('#undo');
+          const ink = parentElement.querySelector('#ink');
+          const eraser = parentElement.querySelector('#eraser');
+          const brush = parentElement.querySelector('#brush');
+          const brushValue = parentElement.querySelector('#brush-value');
+          function updateTools() {
+            undo.disabled = drawing.history.length === 0;
+            ink.setAttribute('aria-pressed', String(drawing.mode === 'ink'));
+            eraser.setAttribute('aria-pressed', String(drawing.mode === 'eraser'));
+            brush.value = drawing.size;
+            brushValue.textContent = drawing.size;
+            ctx.strokeStyle = drawing.mode === 'eraser' ? '#ffffff' : '#171717';
+            ctx.fillStyle = ctx.strokeStyle;
+            ctx.lineWidth = drawing.size;
+          }
+          function remember() {
+            drawing.history.push(ctx.getImageData(0, 0, canvas.width, canvas.height));
+            if (drawing.history.length > 20) drawing.history.shift();
+            updateTools();
+          }
+          ink.onclick = () => { drawing.mode = 'ink'; updateTools(); };
+          eraser.onclick = () => { drawing.mode = 'eraser'; updateTools(); };
+          brush.oninput = () => { drawing.size = Number(brush.value); updateTools(); };
+          undo.onclick = () => {
+            if (!drawing.history.length) return;
+            ctx.putImageData(drawing.history.pop(), 0, 0);
+            updateTools();
+            setStateValue('drawing', '');
+          };
+          updateTools();
           ctx.lineCap = 'round';
           ctx.lineJoin = 'round';
           function point(event) {
@@ -68,9 +112,15 @@ def draw_letter(key: str) -> io.BytesIO | None:
                     (event.clientY - box.top) * canvas.height / box.height];
           }
           canvas.onpointerdown = event => {
+            if (event.button !== 0 && event.pointerType === 'mouse') return;
+            remember();
             canvas.setPointerCapture(event.pointerId);
+            const [x, y] = point(event);
             ctx.beginPath();
-            ctx.moveTo(...point(event));
+            ctx.arc(x, y, drawing.size / 2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.moveTo(x, y);
           };
           canvas.onpointermove = event => {
             if (!canvas.hasPointerCapture(event.pointerId)) return;
@@ -82,7 +132,9 @@ def draw_letter(key: str) -> io.BytesIO | None:
           };
           parentElement.querySelector('#read').onclick = () => setStateValue('drawing', canvas.toDataURL());
           parentElement.querySelector('#clear').onclick = () => {
+            remember();
             clear();
+            updateTools();
             setStateValue('drawing', '');
           };
         }

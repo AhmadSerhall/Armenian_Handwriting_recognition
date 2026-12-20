@@ -1,9 +1,12 @@
 """ArmScribe's interactive Armenian handwriting recognition application."""
 
 import json
+from hashlib import sha256
+from datetime import datetime
 from html import escape
 from pathlib import Path
 from secrets import choice
+from unicodedata import name as unicode_name
 import sys
 
 import streamlit as st
@@ -12,20 +15,22 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "src")]
 
-from armscribe.inference import CharacterPredictor
 from demo.collection import new_writer, progress, save_sample
 from demo.components.drawing_pad import draw_letter
+from demo.components.model_predictions import (
+    COMPARE_ALL, FULL, LOCAL, MODEL_NAMES, MODEL_PATHS, augmented_path,
+    load_predictor, predict_prepared, prepare_input,
+)
 
 AUDIT_PATH = ROOT / "data/processed/mashtots_uppercase_38/audit.json"
-MODEL_PATH = ROOT / "results/cnn_no_augmentation/best_model.pt"
 VOLUNTEER_ROOT = ROOT / "data/volunteers"
 PAGES = ("Home", "Recognize", "Practice", "Contribute")
 
 
 @st.cache_resource
-def load_model(path, modified):
+def load_model(name, modified):
     mapping = json.loads(AUDIT_PATH.read_text(encoding="utf-8"))["class_to_id"]
-    return CharacterPredictor.from_checkpoint(path, mapping)
+    return load_predictor(name, mapping)
 
 
 def load_theme():
@@ -46,6 +51,7 @@ def initialize_session(letters):
     state.setdefault("attempts", 0)
     state.setdefault("answered", False)
     state.setdefault("writer", new_writer())
+    state.setdefault("prediction_history", [])
 
 
 def navigation():
@@ -120,8 +126,8 @@ def home_page(audit):
                 </div>
             </div>
             <div class="hero-art" aria-hidden="true">
-                <div class="hero-letter">Ա</div>
-                <div class="hero-art-caption">Հայերեն</div>
+                <div class="hero-emblem"><div class="hero-letter">Ա</div></div>
+                <div class="hero-art-caption" lang="hy">Հայերեն</div>
             </div>
         </div>
         """,
@@ -170,7 +176,12 @@ def empty_prediction():
     )
 
 
-def render_prediction(result):
+def letter_name(letter):
+    """Distinguish similar glyphs using the Unicode Armenian letter names."""
+    return "Ou" if letter == "ՈՒ" else unicode_name(letter).split()[-1].title()
+
+
+def render_prediction(result, compact=False):
     st.markdown(
         f'<div class="prediction-box"><div class="prediction-letter">{escape(result["letter"])}</div>'
         f'<div class="confidence-value">{result["confidence"]:.1%}</div>'
@@ -181,17 +192,25 @@ def render_prediction(result):
     for rank, (letter, score) in enumerate(result["top_three"]):
         track = "rank-track" if rank == 0 else "rank-track secondary"
         st.markdown(
-            f'<div class="rank-row"><span class="rank-letter">{escape(letter)}</span>'
+            f'<div class="rank-row"><span><span class="rank-letter">{escape(letter)}</span>'
+            f' · {letter_name(letter)}</span>'
             f'<span>{score:.1%}</span></div><div class="{track}">'
             f'<div class="rank-fill" style="width:{score * 100:.5f}%"></div></div>',
             unsafe_allow_html=True,
         )
-    st.divider()
-    preview, description = st.columns([1, 2])
-    preview.image(result["preview"], width="stretch")
-    description.markdown("**Model input**")
-    description.caption("64 × 64 grayscale image after preprocessing.")
-    st.caption("Scores describe the model’s confidence among its 38 supported letters.")
+    if not compact:
+        st.divider()
+        preview, description = st.columns([1, 2])
+        preview.image(result["preview"], width="stretch")
+        description.markdown("**Model input**")
+        description.caption("64 × 64 grayscale image after preprocessing.")
+    if "grad_cam" in result:
+        with st.expander("Grad-CAM · model attention"):
+            st.image(result["grad_cam"], width="stretch")
+            st.caption("Highlighted regions contributed positively to this predicted class.")
+    elif "grad_cam_error" in result:
+        st.caption(f"Grad-CAM unavailable: {result['grad_cam_error']}")
+    st.caption("Confidence estimates which class the model favors. It can be high even for a wrong guess.")
 
 
 def image_input(key):
@@ -208,9 +227,55 @@ def image_input(key):
     return uploaded
 
 
-def run_prediction(source):
-    with Image.open(source) as image:
-        return load_model(MODEL_PATH, MODEL_PATH.stat().st_mtime_ns).predict(image)
+def run_predictions(source, key, names, mapping):
+    """Reuse one prepared input and one result per model during widget reruns."""
+    state = st.session_state
+    token = (key, sha256(source.getvalue()).hexdigest())
+    if state.get("prediction_token") != token:
+        state.prediction_token = token
+        state.prepared_input = None
+        state.current_predictions = {}
+        state.current_signatures = {}
+        state.history_models = set()
+    if state.prepared_input is None:
+        state.prepared_input = prepare_input(source)
+    for name in names:
+        path = MODEL_PATHS[name]
+        try:
+            if not path.is_file():
+                raise FileNotFoundError(f"Missing model: {path.relative_to(ROOT)}")
+            signature = path.stat().st_mtime_ns
+            if state.current_signatures.get(name) != signature:
+                predictor = load_model(name, signature)
+                state.current_predictions[name] = predict_prepared(
+                    name, predictor, state.prepared_input, mapping
+                )
+                state.current_signatures[name] = signature
+        except (OSError, ValueError, RuntimeError, ImportError, AttributeError, KeyError) as error:
+            state.current_predictions[name] = {"error": str(error)}
+            state.current_signatures.pop(name, None)
+        result = state.current_predictions[name]
+        if "error" not in result and name not in state.history_models:
+            state.prediction_history.append({
+                "Time": datetime.now().strftime("%H:%M:%S"),
+                "Model": name, "Letter": result["letter"],
+                "Confidence": f"{result['confidence']:.1%}",
+                "Top 3": " · ".join(letter for letter, _ in result["top_three"]),
+            })
+            state.history_models.add(name)
+    return {name: state.current_predictions[name] for name in names}
+
+
+def prediction_history():
+    history = st.session_state.prediction_history
+    with st.expander(f"Prediction history · {len(history)} results"):
+        if not history:
+            st.caption("Your predictions will appear here during this session.")
+            return
+        st.dataframe(list(reversed(history)), hide_index=True, width="stretch")
+        if st.button("Clear history", key="clear_prediction_history"):
+            history.clear()
+            st.rerun()
 
 
 def next_letter(letters):
@@ -228,46 +293,83 @@ def target_card(letter, title):
     )
 
 
-def recognition_page(letters, practice=False):
+def recognition_page(letters, mapping, practice=False):
     state = st.session_state
+    MODEL_PATHS["Augmented CNN"] = augmented_path()
     if practice:
         page_heading("Learn & practice", "Practice your handwriting",
                      "Write the target letter and see how the model reads your attempt.")
-        score_col, attempt_col, action_col = st.columns([1, 1, 1.1])
-        with score_col:
-            metric_card(state.score, "Correct first attempts")
-        with attempt_col:
-            metric_card(state.attempts, "Rounds attempted")
-        with action_col:
-            st.button("Next letter →", type="primary", on_click=next_letter,
-                      args=(letters,), width="stretch")
+        with st.container(key="practice_controls"):
+            score_col, attempt_col = st.columns(2, gap="medium")
+            with score_col:
+                metric_card(state.score, "Correct first attempts")
+            with attempt_col:
+                metric_card(state.attempts, "Rounds attempted")
     else:
         page_heading("Recognition studio", "What letter did you write?",
                      "Draw or upload one Armenian capital on a plain background.")
 
+    selection = st.radio(
+        "Recognition model", MODEL_NAMES if practice else (*MODEL_NAMES, COMPARE_ALL),
+        horizontal=True, key="practice_model" if practice else "recognition_model",
+        index=1 if practice and MODEL_PATHS["Augmented CNN"] == LOCAL else 0,
+    )
+    names = MODEL_NAMES if selection == COMPARE_ALL else (selection,)
+    if "Augmented CNN" in names and MODEL_PATHS["Augmented CNN"] in (LOCAL, FULL):
+        st.caption("Augmented CNN uses locally trained demo weights.")
+    comparing = selection == COMPARE_ALL
     input_col, result_col = st.columns([1.2, 1], gap="large")
     result = None
+    results = {}
     problem = None
     with input_col:
-        with st.container(border=True):
-            panel_heading("Your handwriting", "Use the canvas or upload a tightly framed image.")
+        with st.container(border=True, key="handwriting_panel"):
             if practice:
-                target_card(state.target, "Target letter")
+                with st.container(key="practice_header"):
+                    heading_col, arrow_col = st.columns(
+                        [1, 0.18], gap="small", vertical_alignment="center", wrap=False
+                    )
+                    with heading_col:
+                        st.markdown('<div class="panel-heading">Your handwriting</div>',
+                                    unsafe_allow_html=True)
+                    with arrow_col:
+                        st.button("→", key="next_practice_letter", help="Next letter",
+                                  type="primary", on_click=next_letter, args=(letters,))
+                st.markdown(
+                    '<div class="panel-description">Use the canvas or upload a tightly framed image.</div>',
+                    unsafe_allow_html=True,
+                )
+                target_card(state.target, f"Target letter · {letter_name(state.target)}")
+            else:
+                panel_heading("Your handwriting", "Use the canvas or upload a tightly framed image.")
             key = f"{'Practice' if practice else 'Recognize'}_{state.round_id}"
             try:
                 source = image_input(key)
                 if source is not None:
                     with st.spinner("Reading your handwriting…"):
-                        result = run_prediction(source)
+                        results = run_predictions(source, key, names, mapping)
+                        result = results.get(selection)
+                else:
+                    state.prediction_token = None
             except (OSError, ValueError, RuntimeError, Image.DecompressionBombError, KeyError) as error:
                 problem = str(error)
             if problem:
                 st.error(f"Could not process the image. {problem}")
     with result_col:
-        with st.container(border=True):
-            panel_heading("Prediction", "Standard CNN · single-character recognition")
-            if result is None:
+        with st.container(border=True, key="prediction_panel"):
+            panel_heading("Shared model input" if comparing else "Prediction",
+                          "Same preprocessed image for all three models" if comparing
+                          else f"{selection} · single-character recognition")
+            if comparing and results:
+                st.image(state.prepared_input, caption="64 × 64 grayscale model input", width=160)
+                st.caption("Compare the predictions below for this drawing.")
+            elif result is None:
                 empty_prediction()
+                missing = [name for name in names if not MODEL_PATHS[name].is_file()]
+                for name in missing:
+                    st.warning(f"{name} unavailable: missing {MODEL_PATHS[name].relative_to(ROOT)}")
+            elif "error" in result:
+                st.warning(result["error"])
             else:
                 if practice:
                     correct = result["letter"] == state.target
@@ -279,8 +381,23 @@ def recognition_page(letters, practice=False):
                     if correct:
                         st.success("Correct! Try the next letter.")
                     else:
-                        st.info(f"The model read {result['letter']}. Try writing {state.target} again.")
+                        st.info(f"The model read {result['letter']} ({letter_name(result['letter'])}). "
+                                f"The target was {state.target} ({letter_name(state.target)}). "
+                                "The model can misread handwriting.")
                 render_prediction(result)
+    if comparing and results:
+        st.markdown("### Model comparison")
+        for column, name in zip(st.columns(3), MODEL_NAMES, strict=True):
+            with column:
+                with st.container(border=True):
+                    panel_heading(name, "Prediction for the same input")
+                    model_result = results[name]
+                    if "error" in model_result:
+                        st.warning(model_result["error"])
+                    else:
+                        render_prediction(model_result, compact=True)
+    if not practice:
+        prediction_history()
 
 
 def contribution_page(mapping, letters):
@@ -368,9 +485,9 @@ def main():
     if page == "Home":
         home_page(audit)
     elif page == "Recognize":
-        recognition_page(letters)
+        recognition_page(letters, mapping)
     elif page == "Practice":
-        recognition_page(letters, practice=True)
+        recognition_page(letters, mapping, practice=True)
     else:
         contribution_page(mapping, letters)
 
