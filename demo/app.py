@@ -16,6 +16,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "src")]
 
+from demo.insights import insights_page
 from demo.learning import FREE, RANDOM, FOCUS, PracticeLog, training_examples
 from demo.collection import new_writer, progress, save_sample
 from demo.components.drawing_pad import draw_letter
@@ -27,7 +28,7 @@ from demo.components.model_predictions import (
 LOGO = ROOT / "src/assets/aybloom logo.png"
 AUDIT_PATH = ROOT / "data/processed/mashtots_uppercase_38/audit.json"
 VOLUNTEER_ROOT = ROOT / "data/volunteers"
-PAGES = ("Home", "Recognize", "Learn", "Practice", "Contribute")
+PAGES = ("Home", "Recognize", "Learn", "Practice", "Model Insights", "Contribute")
 
 
 @st.cache_resource
@@ -651,7 +652,8 @@ def contribution_page(mapping, letters):
             target = st.selectbox("Letter to write", available, key="target_" + state.writer)
             target_card(target, f"Sample {counts[mapping[target]] + 1} of 3")
             if state.pop("saved", False):
-                st.success("Drawing saved.")
+                with st.container(key="drawing_saved"):
+                    st.success("Drawing saved.")
             key = f"Volunteer_{state.round_id}_{target}"
             try:
                 with st.container(key="contribute_tools"):
@@ -705,6 +707,8 @@ def main():
         learn_page(letters, mapping)
     elif page == "Practice":
         recognition_page(letters, mapping, practice=True)
+    elif page == "Model Insights":
+        insights_page(letters)
     else:
         contribution_page(mapping, letters)
 

@@ -200,7 +200,7 @@ button[kind="secondary"] {border-color: #dacebf !important; border-radius: 9px !
     font-size: 26px; cursor: pointer;
 }
 
-.st-key-learn_practice, .st-key-practice_examples {padding-top: 14px;}
+.st-key-learn_practice, .st-key-practice_examples, .st-key-drawing_saved {padding-top: 14px;}
 
 /* Keep the fullscreen control over the image, clear of the expander title. */
 .st-key-prediction_panel [data-testid="stExpander"] [data-testid="stElementToolbar"] {
