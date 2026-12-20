@@ -11,9 +11,9 @@ from PIL import Image, ImageDraw, ImageFont
 from torch.utils.data import DataLoader, TensorDataset
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from armscribe.inference.predictor import CharacterPredictor, prepare_drawing
-from armscribe.training import ModelTrainer
-from armscribe.utils import set_global_seed
+from aybloom.inference.predictor import CharacterPredictor, prepare_drawing
+from aybloom.training import ModelTrainer
+from aybloom.utils import set_global_seed
 from model_augmentation.augmentation import AugmentationConfig, HandwritingAugmentation, cnn_pixels
 from model_augmentation.train_augmented import (
     ARTIFACTS_DIR, DATASET_DIR, SPLITS, load_split, read_json, train, write_json,

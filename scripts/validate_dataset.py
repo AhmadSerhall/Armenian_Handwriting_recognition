@@ -12,7 +12,7 @@ SOURCE_ROOT = PROJECT_ROOT / "src"
 if str(SOURCE_ROOT) not in sys.path:
     sys.path.insert(0, str(SOURCE_ROOT))
 
-from armscribe.data import (
+from aybloom.data import (
     ArmenianDataset,
     ImagePreprocessor,
     create_dataloader,
@@ -26,7 +26,7 @@ DEFAULT_REPORT_PATH = PROJECT_ROOT / "reports" / "dataset_validation.json"
 def parse_arguments() -> argparse.Namespace:
     """Parse local-only dataset validation options."""
     parser = argparse.ArgumentParser(
-        description="Validate ArmScribe image data and inspect one loader batch."
+        description="Validate Aybloom image data and inspect one loader batch."
     )
     parser.add_argument(
         "--dataset-root",

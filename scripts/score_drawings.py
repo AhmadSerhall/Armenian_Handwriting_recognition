@@ -9,7 +9,7 @@ import numpy as np
 from PIL import Image
 import torch
 
-from armscribe.inference.predictor import CharacterPredictor
+from aybloom.inference.predictor import CharacterPredictor
 from model_augmentation.train_augmented import DATASET_DIR, SPLITS, class_mapping, write_json
 from scripts.evaluate_prepared import REPORT
 

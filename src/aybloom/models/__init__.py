@@ -1,4 +1,4 @@
-"""Model interfaces for ArmScribe AI."""
+"""Model interfaces for Aybloom AI."""
 
 from .base_model import BaseModel
 from .cnn import ArmenianCNN

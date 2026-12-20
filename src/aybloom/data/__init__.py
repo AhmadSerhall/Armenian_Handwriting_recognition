@@ -1,4 +1,4 @@
-"""Data interfaces for ArmScribe AI."""
+"""Data interfaces for Aybloom AI."""
 
 from .augmentation import DataAugmentor
 from .dataset import (

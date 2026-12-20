@@ -15,10 +15,10 @@ import numpy as np
 import torch
 from torch.utils.data import DataLoader, TensorDataset
 
-from armscribe.evaluation import ErrorAnalyzer, ModelEvaluator
-from armscribe.models import ArmenianCNN, KNNClassifier
-from armscribe.training import ModelTrainer, save_training_curves
-from armscribe.utils import set_global_seed
+from aybloom.evaluation import ErrorAnalyzer, ModelEvaluator
+from aybloom.models import ArmenianCNN, KNNClassifier
+from aybloom.training import ModelTrainer, save_training_curves
+from aybloom.utils import set_global_seed
 
 
 matplotlib.use("Agg")

@@ -11,7 +11,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 def parse_arguments() -> argparse.Namespace:
     """Parse a saved metrics source and optional report destination."""
-    parser = argparse.ArgumentParser(description="Summarize saved ArmScribe metrics.")
+    parser = argparse.ArgumentParser(description="Summarize saved Aybloom metrics.")
     parser.add_argument("metrics_path", type=Path, help="Path to a metrics.json file.")
     parser.add_argument("--output-path", type=Path, help="Optional Markdown report path.")
     return parser.parse_args()

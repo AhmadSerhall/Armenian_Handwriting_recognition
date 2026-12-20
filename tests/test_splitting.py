@@ -2,7 +2,7 @@
 
 import pytest
 
-from armscribe.data.splitting import WriterIndependentSplitter
+from aybloom.data.splitting import WriterIndependentSplitter
 
 
 def test_writer_partitions_must_not_share_a_writer() -> None:

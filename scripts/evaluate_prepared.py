@@ -7,8 +7,8 @@ from statistics import mean, stdev
 
 import torch
 from sklearn.metrics import f1_score
-from armscribe.evaluation.metrics import ModelEvaluator
-from armscribe.models import ArmenianCNN
+from aybloom.evaluation.metrics import ModelEvaluator
+from aybloom.models import ArmenianCNN
 from model_augmentation.augmentation import cnn_pixels
 from model_augmentation.train_augmented import (
     ARTIFACTS_DIR, DATASET_DIR, SELECTION_FILE, SPLITS, baseline_selection,

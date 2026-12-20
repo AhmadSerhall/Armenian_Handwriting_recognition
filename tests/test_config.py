@@ -1,6 +1,6 @@
 """Tests for configuration loading and Phase 1 defaults."""
 
-from armscribe.utils.config import ConfigManager
+from aybloom.utils.config import ConfigManager
 
 
 def test_default_configuration_loads_with_expected_values() -> None:

@@ -10,7 +10,7 @@ import torch
 from PIL import Image, ImageFilter
 from torch.nn import functional as F
 
-from armscribe.inference.predictor import CharacterPredictor, prepare_drawing
+from aybloom.inference.predictor import CharacterPredictor, prepare_drawing
 
 ROOT = Path(__file__).resolve().parents[2]
 ORIGINAL = ROOT / "model_augmentation/artifacts/cnn_augmented.pth"
@@ -58,7 +58,7 @@ def load_predictor(name, mapping):
         if json.loads(mapping_path.read_text(encoding="utf-8")) != mapping:
             raise ValueError("Augmented CNN class mapping differs from the current dataset.")
         metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
-        if (metadata.get("architecture") != "armscribe.models.ArmenianCNN"
+        if (metadata.get("architecture") not in ("aybloom.models.ArmenianCNN", "armscribe.models.ArmenianCNN")
                 or metadata.get("num_classes") != len(mapping)
                 or metadata.get("preprocessing", {}).get("image_shape") != [1, 64, 64]
                 or metadata.get("preprocessing", {}).get("model_range") != [-1, 1]):

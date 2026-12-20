@@ -6,7 +6,7 @@ import re
 import secrets
 
 from PIL import Image, PngImagePlugin
-from armscribe.inference.predictor import prepare_drawing
+from aybloom.inference.predictor import prepare_drawing
 
 
 def new_writer():

@@ -7,9 +7,9 @@ from hashlib import sha256
 import torch
 from torch.utils.data import DataLoader, TensorDataset
 
-from armscribe.models import ArmenianCNN
-from armscribe.training import ModelTrainer
-from armscribe.utils import set_global_seed
+from aybloom.models import ArmenianCNN
+from aybloom.training import ModelTrainer
+from aybloom.utils import set_global_seed
 from model_augmentation.augmentation import AugmentationConfig, HandwritingAugmentation, cnn_pixels
 from model_augmentation.train_augmented import (
     DATASET_DIR, SELECTION_FILE, baseline_selection, load_split, read_json, write_json, class_mapping,

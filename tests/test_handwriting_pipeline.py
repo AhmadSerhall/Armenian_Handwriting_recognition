@@ -2,7 +2,7 @@ import numpy as np
 from PIL import Image
 import pytest
 
-from armscribe.inference.predictor import CharacterPredictor, prepare_drawing
+from aybloom.inference.predictor import CharacterPredictor, prepare_drawing
 from scripts.prepare_data import LABELS, assign_splits
 from scripts.score_drawings import samples
 

@@ -8,8 +8,8 @@ import torch
 from sklearn.metrics import precision_recall_fscore_support
 from torch.utils.data import DataLoader, TensorDataset
 
-from armscribe.evaluation import ModelEvaluator
-from armscribe.models import ArmenianCNN
+from aybloom.evaluation import ModelEvaluator
+from aybloom.models import ArmenianCNN
 from model_augmentation.train_augmented import ARTIFACTS_DIR, SELECTION_FILE, read_json
 from scripts.evaluate_prepared import check_data
 from model_evaluation.tune_knn import OUTPUT

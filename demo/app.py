@@ -1,5 +1,6 @@
-"""ArmScribe's interactive Armenian handwriting recognition application."""
+"""Aybloom's interactive Armenian handwriting recognition application."""
 
+from base64 import b64encode
 import json
 from hashlib import sha256
 from datetime import datetime
@@ -21,6 +22,7 @@ from demo.components.model_predictions import (
     load_predictor, predict_prepared, prepare_input,
 )
 
+LOGO = ROOT / "src/assets/aybloom logo.png"
 AUDIT_PATH = ROOT / "data/processed/mashtots_uppercase_38/audit.json"
 VOLUNTEER_ROOT = ROOT / "data/volunteers"
 PAGES = ("Home", "Recognize", "Practice", "Contribute")
@@ -56,16 +58,17 @@ def initialize_session(letters):
 def navigation():
     with st.sidebar:
         st.markdown(
-            """
+            f"""
             <div class="brand">
-                <div class="brand-mark">Ա</div>
-                <div class="brand-name">ArmScribe</div>
+                <img class="brand-mark" alt="Aybloom" src="data:image/png;base64,{b64encode(LOGO.read_bytes()).decode('ascii')}">
+                <div class="brand-name">Aybloom</div>
                 <div class="brand-detail">Armenian handwriting recognition</div>
             </div>
             """,
             unsafe_allow_html=True,
         )
-        page = st.radio("Navigate", PAGES, key="navigation", label_visibility="collapsed")
+        page = st.radio("Navigate", PAGES, key="navigation",
+                        label_visibility="collapsed", width="stretch")
         st.markdown(
             '<div class="sidebar-note">A university project by<br>'
             '<strong>Ahmad Serhal &amp; Melissa Karakouzian</strong><br><br>'
@@ -149,7 +152,7 @@ def home_page(audit):
         with column:
             metric_card(value, label)
 
-    st.markdown("#### Explore ArmScribe")
+    st.markdown("#### Explore Aybloom")
     recognize, practice, contribute = st.columns(3)
     with recognize:
         feature_card("Ա", "Recognize letters", "Draw on the canvas or upload an image to see the model's three best predictions.")
@@ -303,9 +306,11 @@ def letter_picker(letters):
 
 def practice_header(letters):
     index = letters.index(st.session_state.target)
-    with st.container(key="practice_header", horizontal=True, vertical_alignment="center"):
-        st.markdown('<div class="panel-heading">Your handwriting</div>', unsafe_allow_html=True)
-        with st.container(horizontal=True, wrap=False, width="content",
+    with st.container(key="practice_header", horizontal=True, vertical_alignment="center",
+                      horizontal_alignment="distribute"):
+        st.markdown('<div class="panel-heading">Your handwriting</div>',
+                    unsafe_allow_html=True, width="content")
+        with st.container(horizontal=True, wrap=False, width="content", gap="xxsmall",
                           key="letter_controls", vertical_alignment="center"):
             st.button("←", key="previous_practice_letter", help="Previous letter",
                       type="primary", on_click=select_target, args=(letters[index - 1],))
@@ -440,7 +445,7 @@ def recognition_page(letters, mapping, practice=False):
 def contribution_page(mapping, letters):
     state = st.session_state
     page_heading("Independent handwriting study", "Contribute your handwriting",
-                 "Help evaluate how well ArmScribe recognizes letters written by new people.")
+                 "Help evaluate how well Aybloom recognizes letters written by new people.")
     with st.container(border=True):
         panel_heading("Before you begin", "Participation is optional.")
         st.write(
@@ -477,7 +482,8 @@ def contribution_page(mapping, letters):
                 st.success("Drawing saved.")
             key = f"Volunteer_{state.round_id}_{target}"
             try:
-                source = draw_letter(key)
+                with st.container(key="contribute_tools"):
+                    source = draw_letter(key)
             except ValueError as error:
                 st.error(str(error))
                 source = None
@@ -504,8 +510,8 @@ def contribution_page(mapping, letters):
 
 def main():
     st.set_page_config(
-        page_title="ArmScribe AI",
-        page_icon="✍️",
+        page_title="Aybloom AI",
+        page_icon=str(LOGO),
         layout="wide",
         initial_sidebar_state="expanded",
     )
@@ -529,7 +535,7 @@ def main():
         contribution_page(mapping, letters)
 
     st.markdown(
-        '<div class="footer">ArmScribe AI · Armenian handwritten character recognition</div>',
+        '<div class="footer">Aybloom AI · Armenian handwritten character recognition</div>',
         unsafe_allow_html=True,
     )
 

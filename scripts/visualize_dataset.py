@@ -19,7 +19,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from PIL import Image
 
-from armscribe.data import ArmenianDataset
+from aybloom.data import ArmenianDataset
 
 DEFAULT_DATASET_ROOT = PROJECT_ROOT / "data" / "compressed-dataset"
 DEFAULT_OUTPUT_DIR = PROJECT_ROOT / "reports" / "dataset_visualization"
@@ -28,7 +28,7 @@ DEFAULT_OUTPUT_DIR = PROJECT_ROOT / "reports" / "dataset_visualization"
 def parse_arguments() -> argparse.Namespace:
     """Parse visualization options."""
     parser = argparse.ArgumentParser(
-        description="Visualize local ArmScribe data without modifying it."
+        description="Visualize local Aybloom data without modifying it."
     )
     parser.add_argument(
         "--dataset-root",
@@ -66,7 +66,7 @@ def save_class_distribution(dataset: ArmenianDataset, output_path: Path) -> None
     ]
     figure, axis = plt.subplots(figsize=(16, 7))
     axis.bar(indices, counts.values(), color="#386641")
-    axis.set_title("ArmScribe Dataset Class Distribution")
+    axis.set_title("Aybloom Dataset Class Distribution")
     axis.set_xlabel("Label index and folder transliteration")
     axis.set_ylabel("Number of images")
     axis.set_xticks(indices, labels, rotation=65, ha="right")
@@ -107,7 +107,7 @@ def save_sample_grid(
         axis.axis("off")
     for axis in list(axes.flat)[len(selected_samples):]:
         axis.axis("off")
-    figure.suptitle("ArmScribe Dataset Samples", y=1.01)
+    figure.suptitle("Aybloom Dataset Samples", y=1.01)
     figure.tight_layout()
     figure.savefig(output_path, dpi=180, bbox_inches="tight")
     plt.close(figure)

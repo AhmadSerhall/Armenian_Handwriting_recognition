@@ -2,7 +2,7 @@
 
 import pytest
 
-from armscribe.data.preprocessing import ImagePreprocessor
+from aybloom.data.preprocessing import ImagePreprocessor
 
 
 def test_preprocessor_accepts_valid_shared_image_size() -> None:

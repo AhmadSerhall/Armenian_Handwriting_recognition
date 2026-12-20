@@ -3,7 +3,7 @@ import pytest
 import torch
 from PIL import Image, ImageOps
 
-from armscribe.inference.predictor import CharacterPredictor, prepare_drawing
+from aybloom.inference.predictor import CharacterPredictor, prepare_drawing
 from model_augmentation.augmentation import AugmentationConfig, HandwritingAugmentation
 
 from scripts.prepare_data import LABELS

@@ -27,7 +27,7 @@ normalized = pixels / 255.0
 print("Normalized minimum:", normalized.min())
 print("Normalized maximum:", normalized.max())
 
-from armscribe.data.preprocessing import ImagePreprocessor
+from aybloom.data.preprocessing import ImagePreprocessor
 
 preprocessor = ImagePreprocessor(normalize=False)
 

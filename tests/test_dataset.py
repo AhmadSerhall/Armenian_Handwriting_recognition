@@ -4,7 +4,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from armscribe.data import (
+from aybloom.data import (
     ArmenianDataset,
     ImagePreprocessor,
     create_dataloader,

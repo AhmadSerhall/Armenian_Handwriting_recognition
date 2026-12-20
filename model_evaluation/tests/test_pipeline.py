@@ -1,7 +1,7 @@
 import numpy as np
 from PIL import Image, ImageDraw
 import pytest
-from armscribe.data.splitting import SplitRecord, WriterIndependentSplitter
+from aybloom.data.splitting import SplitRecord, WriterIndependentSplitter
 from demo.collection import new_writer, save_sample, progress
 from model_evaluation.core import canonical, build_evaluation_record, check_selection
 from model_evaluation.tune_knn import vote

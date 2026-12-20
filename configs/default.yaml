@@ -1,6 +1,6 @@
 # Initial values for Phase 1. Tune them only after baseline experiments.
 project:
-  name: armscribe-ai
+  name: aybloom-ai
   num_classes: 38
 paths:
   raw_data: data/raw

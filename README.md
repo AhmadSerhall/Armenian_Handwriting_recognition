@@ -1,6 +1,6 @@
-# ArmScribe
+# Aybloom
 
-ArmScribe recognizes one handwritten Armenian capital at a time. It uses the 38 labels in `data/processed/mashtots_uppercase_38/audit.json`. In this mapping ՈՒ is one class and ԵՎ is excluded.
+Aybloom recognizes one handwritten Armenian capital at a time. It uses the 38 labels in `data/processed/mashtots_uppercase_38/audit.json`. In this mapping ՈՒ is one class and ԵՎ is excluded.
 
 Read the [model comparison](model_evaluation/prepared/report.md) for the tuned KNN and CNN results. See [evaluation commands](model_evaluation/README.md) to reproduce them.
 

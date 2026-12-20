@@ -1,4 +1,4 @@
-"""Reusable PyTorch training loop for ArmScribe CNN experiments."""
+"""Reusable PyTorch training loop for Aybloom CNN experiments."""
 
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass

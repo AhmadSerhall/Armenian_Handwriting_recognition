@@ -5,7 +5,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 import torch
 
-from armscribe.inference.predictor import CharacterPredictor, prepare_drawing
+from aybloom.inference.predictor import CharacterPredictor, prepare_drawing
 from model_augmentation.augmentation import HandwritingAugmentation, cnn_pixels
 from model_augmentation.train_augmented import DATASET_DIR, class_mapping, load_split, write_json
 from scripts.cnn_experiments import MILD

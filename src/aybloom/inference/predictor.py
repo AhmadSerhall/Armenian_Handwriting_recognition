@@ -6,8 +6,8 @@ import numpy as np
 import torch
 from PIL import Image, ImageOps
 
-from armscribe.data.preprocessing import ImagePreprocessor
-from armscribe.models import ArmenianCNN
+from aybloom.data.preprocessing import ImagePreprocessor
+from aybloom.models import ArmenianCNN
 
 
 def prepare_drawing(image):

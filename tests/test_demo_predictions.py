@@ -8,8 +8,8 @@ from types import SimpleNamespace
 from PIL import Image, ImageDraw
 from sklearn.neighbors import KNeighborsClassifier
 
-from armscribe.inference.predictor import CharacterPredictor
-from armscribe.models import ArmenianCNN
+from aybloom.inference.predictor import CharacterPredictor
+from aybloom.models import ArmenianCNN
 from demo.components.model_predictions import load_predictor, predict_prepared
 from scripts.prepare_data import LABELS
 
@@ -104,7 +104,7 @@ def test_incomplete_demo_weights_are_skipped(tmp_path, monkeypatch):
 
 def test_pen_normalization_preserves_prepared_and_thin_images():
     from demo.components.model_predictions import prepare_input
-    from armscribe.inference.predictor import prepare_drawing
+    from aybloom.inference.predictor import prepare_drawing
 
     for size, width, should_thin in [(64, 6, False), (300, 4, False), (300, 28, True)]:
         image = Image.new("L", (size, size), 255)

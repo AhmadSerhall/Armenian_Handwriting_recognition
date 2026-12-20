@@ -3,9 +3,9 @@
 import numpy as np
 import torch
 
-from armscribe.data import create_stratified_split_indices
-from armscribe.evaluation import ModelEvaluator
-from armscribe.models import ArmenianCNN, KNNClassifier
+from aybloom.data import create_stratified_split_indices
+from aybloom.evaluation import ModelEvaluator
+from aybloom.models import ArmenianCNN, KNNClassifier
 
 
 def test_cnn_returns_one_score_per_class() -> None:

@@ -13,8 +13,8 @@ from zipfile import ZipFile
 import numpy as np
 from PIL import Image, ImageDraw
 
-from armscribe.data.preprocessing import ImagePreprocessor
-from armscribe.data.splitting import WriterIndependentSplitter
+from aybloom.data.preprocessing import ImagePreprocessor
+from aybloom.data.splitting import WriterIndependentSplitter
 
 
 LABELS = [chr(code) for code in range(0x531, 0x557)]

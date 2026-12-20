@@ -1,4 +1,4 @@
-"""Train the initial ArmScribe CNN without data augmentation."""
+"""Train the initial Aybloom CNN without data augmentation."""
 
 from __future__ import annotations
 
@@ -15,20 +15,20 @@ SOURCE_ROOT = PROJECT_ROOT / "src"
 if str(SOURCE_ROOT) not in sys.path:
     sys.path.insert(0, str(SOURCE_ROOT))
 
-from armscribe.data import (
+from aybloom.data import (
     ArmenianDataset,
     ImagePreprocessor,
     create_stratified_split_indices,
 )
-from armscribe.evaluation import ErrorAnalyzer, ModelEvaluator
-from armscribe.models import ArmenianCNN
-from armscribe.training import ModelTrainer, save_training_curves
-from armscribe.utils import set_global_seed
+from aybloom.evaluation import ErrorAnalyzer, ModelEvaluator
+from aybloom.models import ArmenianCNN
+from aybloom.training import ModelTrainer, save_training_curves
+from aybloom.utils import set_global_seed
 
 
 def parse_arguments() -> argparse.Namespace:
     """Parse CPU-safe initial CNN experiment settings."""
-    parser = argparse.ArgumentParser(description="Train ArmScribe CNN without augmentation.")
+    parser = argparse.ArgumentParser(description="Train Aybloom CNN without augmentation.")
     parser.add_argument("--dataset-root", type=Path, default=PROJECT_ROOT / "data" / "compressed-dataset")
     parser.add_argument("--epochs", type=int, default=5)
     parser.add_argument("--batch-size", type=int, default=32)

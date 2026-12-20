@@ -1,5 +1,5 @@
 
-"""Shared image preprocessing for ArmScribe AI."""
+"""Shared image preprocessing for Aybloom AI."""
 
 from dataclasses import dataclass
 

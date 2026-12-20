@@ -1,4 +1,4 @@
-"""ArmScribe AI package.
+"""Aybloom AI package.
 
 Phase 1 defines stable module boundaries for future implementation.
 """

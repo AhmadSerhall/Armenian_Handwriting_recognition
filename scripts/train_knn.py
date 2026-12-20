@@ -16,18 +16,18 @@ SOURCE_ROOT = PROJECT_ROOT / "src"
 if str(SOURCE_ROOT) not in sys.path:
     sys.path.insert(0, str(SOURCE_ROOT))
 
-from armscribe.data import (
+from aybloom.data import (
     ArmenianDataset,
     ImagePreprocessor,
     create_stratified_split_indices,
 )
-from armscribe.evaluation import ErrorAnalyzer, ModelEvaluator
-from armscribe.models import KNNClassifier
+from aybloom.evaluation import ErrorAnalyzer, ModelEvaluator
+from aybloom.models import KNNClassifier
 
 
 def parse_arguments() -> argparse.Namespace:
     """Parse baseline controls; zero samples means use the full dataset."""
-    parser = argparse.ArgumentParser(description="Train the ArmScribe k-NN baseline.")
+    parser = argparse.ArgumentParser(description="Train the Aybloom k-NN baseline.")
     parser.add_argument(
         "--dataset-root",
         type=Path,

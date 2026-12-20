@@ -16,7 +16,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 def parse_arguments() -> argparse.Namespace:
     """Parse saved metrics locations and a comparison output directory."""
-    parser = argparse.ArgumentParser(description="Compare ArmScribe CNN and k-NN.")
+    parser = argparse.ArgumentParser(description="Compare Aybloom CNN and k-NN.")
     parser.add_argument(
         "--cnn-metrics",
         type=Path,

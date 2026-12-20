@@ -1,4 +1,4 @@
-"""Train ArmScribe's CNN with augmentation on the baseline train rows."""
+"""Train Aybloom's CNN with augmentation on the baseline train rows."""
 
 import argparse
 from dataclasses import asdict
@@ -11,9 +11,9 @@ import numpy as np
 import torch
 from torch.utils.data import DataLoader, TensorDataset
 
-from armscribe.models import ArmenianCNN
-from armscribe.training import ModelTrainer
-from armscribe.utils import set_global_seed
+from aybloom.models import ArmenianCNN
+from aybloom.training import ModelTrainer
+from aybloom.utils import set_global_seed
 
 from .augmentation import AugmentationConfig, HandwritingAugmentation, cnn_pixels
 
@@ -155,7 +155,7 @@ def train(args):
         })
         write_json(staging / "class_mapping.json", mapping)
         write_json(staging / "model_metadata.json", {
-            "architecture": "armscribe.models.ArmenianCNN",
+            "architecture": "aybloom.models.ArmenianCNN",
             "model_kwargs": {"num_classes": len(mapping), "input_channels": 1, "dropout": 0.30},
             "num_classes": len(mapping),
             "seed": args.seed,

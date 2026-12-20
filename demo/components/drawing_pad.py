@@ -13,7 +13,7 @@ def draw_letter(key: str) -> io.BytesIO | None:
         return None
 
     pad = st.components.v2.component(
-        "armenian_handwriting",
+        "armenian_handwriting_tricolor",
         html="""
         <div class="pad">
           <div class="tools">
@@ -35,7 +35,7 @@ def draw_letter(key: str) -> io.BytesIO | None:
         </div>
         """,
         css="""
-        .pad {font-family: inherit; color: #302621; width: 100%;}
+        .pad {--action: #bb1733; font-family: inherit; color: #152b50; width: 100%;}
         .canvas-wrap {position: relative; width: 100%; max-width: 520px; margin: 0 auto;
                       border: 1px solid #dbcfc0; border-radius: 16px; background: #fff;
                       overflow: hidden; box-shadow: inset 0 0 0 5px #faf7f1;}
@@ -47,19 +47,19 @@ def draw_letter(key: str) -> io.BytesIO | None:
         .actions {display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap;}
         .tools {display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:0 0 14px;}
         .tools button {padding:7px 12px; min-height:36px; background:#faf6ef;
-                       border-color:#dfd4c5; color:#59473b;}
-        .tools button[aria-pressed="true"] {background:#772f3a; color:white; border-color:#772f3a;}
+                       border-color:#dfd4c5; color:#152b50;}
+        .tools button[aria-pressed="true"] {background:var(--action); color:white; border-color:var(--action);}
         .tools button:disabled {opacity:.45; cursor:default;}
-        .tools label {font-size:12px; color:#766a60; white-space:nowrap;}
-        .tools input {width:100px; flex:1; min-width:70px; accent-color:#772f3a;}
+        .tools label {font-size:12px; color:#53647a; white-space:nowrap;}
+        .tools input {width:100px; flex:1; min-width:70px; accent-color:var(--action);}
         button {padding: 13px 20px; border: 1px solid transparent; border-radius: 9px;
                 cursor: pointer; font: inherit; font-size: 14px; font-weight: 650;
                 min-height: 44px; transition: background .18s ease;}
-        button:focus-visible {outline: 3px solid #b99872; outline-offset: 2px;}
-        #read {flex: 1; background: #772f3a; color: white;}
-        #read:hover {background: #602430;}
+        button:focus-visible {outline: 3px solid #ea9930; outline-offset: 2px;}
+        #read {flex: 1; background: var(--action); color: white;}
+        #read:hover {background: #94122a;}
         #read span {margin-left: 8px;}
-        #clear {background: #faf6ef; color: #59473b; border-color: #dfd4c5;}
+        #clear {background: #faf6ef; color: #152b50; border-color: #dfd4c5;}
         #clear:hover {background: #f0e5d6;}
         .hint {margin: 11px 0 0; color: #766a60; text-align: center; font-size: 12px;}
         @media (max-width: 420px) {.actions button {width: 100%;} #read {flex-basis: 100%;}}
