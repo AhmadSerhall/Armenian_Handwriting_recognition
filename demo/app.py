@@ -5,7 +5,6 @@ from hashlib import sha256
 from datetime import datetime
 from html import escape
 from pathlib import Path
-from secrets import choice
 from unicodedata import name as unicode_name
 import sys
 
@@ -46,7 +45,7 @@ def initialize_session(letters):
     state = st.session_state
     state.setdefault("navigation", "Home")
     state.setdefault("round_id", 0)
-    state.setdefault("target", choice(letters))
+    state.setdefault("target", letters[0])
     state.setdefault("score", 0)
     state.setdefault("attempts", 0)
     state.setdefault("answered", False)
@@ -278,11 +277,70 @@ def prediction_history():
             st.rerun()
 
 
-def next_letter(letters):
+def select_target(letter):
     state = st.session_state
-    state.target = choice([letter for letter in letters if letter != state.target])
+    state.target = letter
     state.round_id += 1
     state.answered = False
+
+
+def close_picker():
+    st.session_state.picking_letter = False
+
+
+@st.dialog("Select letter", on_dismiss=close_picker)
+def letter_picker(letters):
+    with st.container(horizontal=True, gap="small", key="alphabet_grid"):
+        for letter in letters:
+            active = letter == st.session_state.target
+            if st.button(letter, key=f"pick_{letter}", help=letter_name(letter),
+                         type="primary" if active else "secondary", width=52):
+                if not active:
+                    select_target(letter)
+                close_picker()
+                st.rerun()
+
+
+def practice_header(letters):
+    index = letters.index(st.session_state.target)
+    with st.container(key="practice_header", horizontal=True, vertical_alignment="center"):
+        st.markdown('<div class="panel-heading">Your handwriting</div>', unsafe_allow_html=True)
+        with st.container(horizontal=True, wrap=False, width="content",
+                          key="letter_controls", vertical_alignment="center"):
+            st.button("←", key="previous_practice_letter", help="Previous letter",
+                      type="primary", on_click=select_target, args=(letters[index - 1],))
+            if st.button("Select letter", key="choose_letter"):
+                st.session_state.picking_letter = True
+            if st.session_state.get("picking_letter"):
+                letter_picker(letters)
+            st.button("→", key="next_practice_letter", help="Next letter",
+                      type="primary", on_click=select_target,
+                      args=(letters[(index + 1) % len(letters)],))
+
+
+def compare_predictions(results):
+    """Keep all three rankings visible directly beside the drawing."""
+    cards = []
+    for name in MODEL_NAMES:
+        result = results[name]
+        if "error" in result:
+            body = escape(result["error"])
+        else:
+            body = "".join(
+                f'<div class="compare-rank"><b>{escape(letter)}</b>{score:.1%}</div>'
+                f'<div class="rank-track"><div class="rank-fill" style="width:{score:.5%}"></div></div>'
+                for letter, score in result["top_three"]
+            )
+        cards.append(f'<section><strong>{name}</strong>{body}</section>')
+    st.markdown('<div class="model-grid">' + "".join(cards) + '</div>', unsafe_allow_html=True)
+    st.caption("Top three per model. CNN scores and k-NN neighbor votes use different scales.")
+    with st.expander("Shared input and Grad-CAM"):
+        st.image(st.session_state.prepared_input, caption="Shared input", width=100)
+        for name, result in results.items():
+            if "grad_cam" in result:
+                st.image(result["grad_cam"], caption=name, width=180)
+            elif "grad_cam_error" in result:
+                st.warning(f"{name}: {result['grad_cam_error']}")
 
 
 def target_card(letter, title):
@@ -325,16 +383,7 @@ def recognition_page(letters, mapping, practice=False):
     with input_col:
         with st.container(border=True, key="handwriting_panel"):
             if practice:
-                with st.container(key="practice_header"):
-                    heading_col, arrow_col = st.columns(
-                        [1, 0.18], gap="small", vertical_alignment="center", wrap=False
-                    )
-                    with heading_col:
-                        st.markdown('<div class="panel-heading">Your handwriting</div>',
-                                    unsafe_allow_html=True)
-                    with arrow_col:
-                        st.button("→", key="next_practice_letter", help="Next letter",
-                                  type="primary", on_click=next_letter, args=(letters,))
+                practice_header(letters)
                 st.markdown(
                     '<div class="panel-description">Use the canvas or upload a tightly framed image.</div>',
                     unsafe_allow_html=True,
@@ -357,12 +406,11 @@ def recognition_page(letters, mapping, practice=False):
                 st.error(f"Could not process the image. {problem}")
     with result_col:
         with st.container(border=True, key="prediction_panel"):
-            panel_heading("Shared model input" if comparing else "Prediction",
+            panel_heading("Model comparison" if comparing else "Prediction",
                           "Same preprocessed image for all three models" if comparing
                           else f"{selection} · single-character recognition")
             if comparing and results:
-                st.image(state.prepared_input, caption="64 × 64 grayscale model input", width=160)
-                st.caption("Compare the predictions below for this drawing.")
+                compare_predictions(results)
             elif result is None:
                 empty_prediction()
                 missing = [name for name in names if not MODEL_PATHS[name].is_file()]
@@ -385,17 +433,6 @@ def recognition_page(letters, mapping, practice=False):
                                 f"The target was {state.target} ({letter_name(state.target)}). "
                                 "The model can misread handwriting.")
                 render_prediction(result)
-    if comparing and results:
-        st.markdown("### Model comparison")
-        for column, name in zip(st.columns(3), MODEL_NAMES, strict=True):
-            with column:
-                with st.container(border=True):
-                    panel_heading(name, "Prediction for the same input")
-                    model_result = results[name]
-                    if "error" in model_result:
-                        st.warning(model_result["error"])
-                    else:
-                        render_prediction(model_result, compact=True)
     if not practice:
         prediction_history()
 

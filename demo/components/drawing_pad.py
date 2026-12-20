@@ -25,6 +25,7 @@ def draw_letter(key: str) -> io.BytesIO | None:
           </div>
           <div class="canvas-wrap">
             <canvas width="512" height="512" aria-label="Draw an Armenian letter"></canvas>
+            <div id="rubber" hidden aria-hidden="true"></div>
           </div>
           <div class="actions">
             <button id="read" type="button">Check drawing <span aria-hidden="true">↗</span></button>
@@ -40,6 +41,9 @@ def draw_letter(key: str) -> io.BytesIO | None:
                       overflow: hidden; box-shadow: inset 0 0 0 5px #faf7f1;}
         canvas {display: block; width: 100%; height: auto; aspect-ratio: 1;
                 touch-action: none; cursor: crosshair; background: white;}
+        #rubber {position:absolute; pointer-events:none; transform:translate(-50%,-50%);
+                 border:2px solid black; border-radius:3px; box-sizing:border-box;
+                 background:#ffffff99; box-shadow:0 0 0 1px white;}
         .actions {display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap;}
         .tools {display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:0 0 14px;}
         .tools button {padding:7px 12px; min-height:36px; background:#faf6ef;
@@ -61,7 +65,7 @@ def draw_letter(key: str) -> io.BytesIO | None:
         @media (max-width: 420px) {.actions button {width: 100%;} #read {flex-basis: 100%;}}
         """,
         js="""
-        export default function({parentElement, setStateValue}) {
+        export default function({parentElement, setStateValue, data}) {
           const canvas = parentElement.querySelector('canvas');
           const ctx = canvas.getContext('2d');
           const clear = () => {
@@ -71,6 +75,13 @@ def draw_letter(key: str) -> io.BytesIO | None:
           if (!canvas.dataset.ready) {
             clear();
             canvas.dataset.ready = 'yes';
+            if (data) {
+              const saved = new Image();
+              saved.onload = () => {
+                if (!canvas.edited) ctx.drawImage(saved, 0, 0);
+              };
+              saved.src = data;
+            }
           }
           // Preserve drawing tool state across Streamlit rerenders.
           const drawing = canvas.drawingTools ??= { history: [], mode: 'ink', size: 20 };
@@ -79,7 +90,27 @@ def draw_letter(key: str) -> io.BytesIO | None:
           const eraser = parentElement.querySelector('#eraser');
           const brush = parentElement.querySelector('#brush');
           const brushValue = parentElement.querySelector('#brush-value');
+          const rubber = parentElement.querySelector('#rubber');
+          function erase(event, start) {
+            const box = canvas.getBoundingClientRect();
+            const x = event.clientX - box.left, y = event.clientY - box.top;
+            Object.assign(rubber.style, {left:x+'px', top:y+'px', width:'36px', height:'24px'});
+            rubber.hidden = false;
+            if (!canvas.hasPointerCapture(event.pointerId)) return;
+            const scale = canvas.width / box.width;
+            const [a,b] = start ? [x,y] : drawing.last;
+            const steps = Math.max(1, Math.ceil(Math.hypot(x-a,y-b)/3));
+            for (let i=1; i<=steps; i++) {
+              ctx.fillRect((a+(x-a)*i/steps-18)*scale, (b+(y-b)*i/steps-12)*scale,
+                           36*scale, 24*scale);
+            }
+            drawing.last = [x,y];
+          }
+          canvas.onpointerleave = canvas.onpointercancel = () => rubber.hidden = true;
           function updateTools() {
+            brush.disabled = drawing.mode === 'eraser';
+            canvas.style.cursor = brush.disabled ? 'none' : 'crosshair';
+            rubber.hidden = true;
             undo.disabled = drawing.history.length === 0;
             ink.setAttribute('aria-pressed', String(drawing.mode === 'ink'));
             eraser.setAttribute('aria-pressed', String(drawing.mode === 'eraser'));
@@ -90,6 +121,7 @@ def draw_letter(key: str) -> io.BytesIO | None:
             ctx.lineWidth = drawing.size;
           }
           function remember() {
+            canvas.edited = true;
             drawing.history.push(ctx.getImageData(0, 0, canvas.width, canvas.height));
             if (drawing.history.length > 20) drawing.history.shift();
             updateTools();
@@ -115,6 +147,7 @@ def draw_letter(key: str) -> io.BytesIO | None:
             if (event.button !== 0 && event.pointerType === 'mouse') return;
             remember();
             canvas.setPointerCapture(event.pointerId);
+            if (drawing.mode === 'eraser') return erase(event, true);
             const [x, y] = point(event);
             ctx.beginPath();
             ctx.arc(x, y, drawing.size / 2, 0, Math.PI * 2);
@@ -123,6 +156,7 @@ def draw_letter(key: str) -> io.BytesIO | None:
             ctx.moveTo(x, y);
           };
           canvas.onpointermove = event => {
+            if (drawing.mode === 'eraser') return erase(event, false);
             if (!canvas.hasPointerCapture(event.pointerId)) return;
             ctx.lineTo(...point(event));
             ctx.stroke();
@@ -140,10 +174,13 @@ def draw_letter(key: str) -> io.BytesIO | None:
         }
         """,
     )
-    state = pad(key=key, on_drawing_change=lambda: None)
+    state = pad(key=key, data=st.session_state.get("submitted_" + key),
+                on_drawing_change=lambda: None)
     encoded = getattr(state, "drawing", None)
     if not encoded:
+        st.session_state.pop("submitted_" + key, None)
         return None
     if not encoded.startswith("data:image/png;base64,") or len(encoded) > 2_000_000:
         raise ValueError("Invalid drawing data.")
+    st.session_state["submitted_" + key] = encoded
     return io.BytesIO(base64.b64decode(encoded.split(",", 1)[1], validate=True))
