@@ -208,3 +208,17 @@ button[kind="secondary"] {border-color: #dacebf !important; border-radius: 9px !
     right: 8px !important;
     transform: none !important;
 }
+
+.brand-name::after {margin-left:auto;}
+.brand-name {width:100%; gap:10px;}
+.st-key-practice_reference {background:var(--card); border-radius:17px;}
+.st-key-practice_reference .target-card {margin-top:12px; padding:clamp(20px,5vh,54px) 10px;}
+.st-key-practice_reference .target-letter {font-size:clamp(96px,16vh,156px);}
+.st-key-practice_comparison .target-card {padding:12px;}
+.st-key-practice_comparison .target-label {min-height:3em;}
+.st-key-practice_comparison .target-letter {font-size:clamp(48px,9vh,84px);}
+.mobile-target {display:none;}
+@media (max-width:640px) {
+    .mobile-target {display:block; text-align:center; color:var(--red);
+        font: bold 34px "Sylfaen",serif; background:#faf4eb; border-radius:12px;}
+}

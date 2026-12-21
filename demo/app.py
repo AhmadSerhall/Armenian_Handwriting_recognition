@@ -276,7 +276,8 @@ def render_prediction(result, compact=False):
 
 
 def image_input(key):
-    method = st.radio("Input method", ["Draw", "Upload"], horizontal=True, key=f"method_{key}")
+    method = st.radio("Input method", ["Draw", "Upload"], horizontal=True, key=f"method_{key}",
+                      label_visibility="collapsed" if key.startswith("Practice_") else "visible")
     if method == "Draw":
         return draw_letter(key)
     uploaded = st.file_uploader(
@@ -369,7 +370,7 @@ def practice_header(letters, title="Your handwriting"):
                       horizontal_alignment="distribute"):
         st.markdown(f'<div class="panel-heading">{title}</div>',
                     unsafe_allow_html=True, width="content")
-        if title == "Your handwriting" and st.session_state.practice_mode != FREE:
+        if title == "Target letter" and st.session_state.practice_mode != FREE:
             st.button("Next challenge →", type="primary", on_click=challenge_round, args=(letters,))
             return
         with st.container(horizontal=True, wrap=False, width="content", gap="xxsmall",
@@ -517,28 +518,78 @@ def practice_dashboard(letters):
                               on_click=practice_letter, args=(k,))
 
 
-def practice_feedback(result, mapping):
+def minimize_result():
+    st.session_state.result_open = False
+
+
+@st.dialog("Practice result", width="medium", on_dismiss=minimize_result)
+def practice_result(result, selection, letters, mapping):
     state = st.session_state
     target, guess = state.target, result["letter"]
-    if state.log.record(state.round_id, target, guess):
-        st.rerun()
-    if target == guess:
-        st.success("Match! The model recognized the target letter.")
+    match = target == guess
+    top = [letter for letter, _ in result["top_three"]]
+    if match:
+        st.success(f"Match! {selection} recognized {target} · {letter_name(target)}.")
     else:
-        top = [letter for letter, _ in result["top_three"]]
         rank = f"ranked #{top.index(target)+1}" if target in top else "outside the top three"
         st.info(f"The target was {rank}. The model can misread handwriting.")
+    with st.container(key="practice_comparison"):
         for column, label, letter in zip(st.columns(2), ("Target", "Model read"), (target, guess)):
             with column:
                 target_card(letter, f"{label} · {letter_name(letter)}")
-                show_examples(letter, mapping, 2)
-        st.caption("Compare the handwritten forms above. Retry without changing your score.")
-    st.button("Try again", on_click=retry, width="stretch")
+    st.caption(f"{selection} · {result['confidence']:.1%} confidence · Retries leave your score unchanged.")
+    hide, retry, advance = st.columns(3)
+    if hide.button("Minimize", width="stretch"):
+        minimize_result()
+        st.rerun()
+    if retry.button("Try again", width="stretch"):
+        minimize_result()
+        state.retry_id += 1
+        st.rerun()
+    if advance.button("Next letter →", type="primary", width="stretch"):
+        minimize_result()
+        if state.practice_mode == FREE:
+            select_target(letters[(letters.index(target) + 1) % len(letters)])
+        else:
+            challenge_round(letters)
+        st.rerun()
+    with st.expander("Top three predictions and model input"):
+        render_prediction(result)
+    if not match:
+        with st.expander("Compare handwriting examples"):
+            for letter in (target, guess):
+                st.markdown(f"**{letter} · {letter_name(letter)}**")
+                show_examples(letter, mapping)
 
 
-def retry():
+def reference_panel(result, selection, letters, mapping):
+    """Keep the prompt visible and retain the last submitted result until cleared."""
     state = st.session_state
-    state.retry_id += 1
+    with st.container(border=True, key="practice_reference"):
+        practice_header(letters, "Target letter")
+        target_card(state.target, letter_name(state.target))
+        with st.container(key="practice_examples"), st.expander("Handwriting examples"):
+            show_examples(state.target, mapping)
+        if not result or "error" in result:
+            state.result_token = None
+            minimize_result()
+            if result:
+                st.warning(result["error"])
+            elif not MODEL_PATHS[selection].is_file():
+                st.warning(f"Missing model: {MODEL_PATHS[selection].relative_to(ROOT)}")
+            return
+        token = (state.prediction_token, selection, state.get("check_number", 0))
+        if state.get("result_token") != token:
+            state.result_token = token
+            state.result_open = True
+            if state.log.record(state.round_id, state.target, result["letter"]):
+                st.rerun()
+        st.caption(f"Last check · {selection}")
+        if st.button(f"View result  ·  {result['letter']}  {result['confidence']:.1%}",
+                     width="stretch", key="restore_result"):
+            state.result_open = True
+        if state.get("result_open") and not state.get("picking_letter"):
+            practice_result(result, selection, letters, mapping)
 
 
 def recognition_page(letters, mapping, practice=False):
@@ -568,14 +619,9 @@ def recognition_page(letters, mapping, practice=False):
     with input_col:
         with st.container(border=True, key="handwriting_panel"):
             if practice:
-                practice_header(letters)
-                st.markdown(
-                    '<div class="panel-description">Use the canvas or upload a tightly framed image.</div>',
-                    unsafe_allow_html=True,
-                )
-                target_card(state.target, f"Target letter · {letter_name(state.target)}")
-                with st.container(key="practice_examples"), st.expander("Handwriting examples"):
-                    show_examples(state.target, mapping)
+                st.markdown('<div class="panel-heading">Your handwriting</div>', unsafe_allow_html=True)
+                st.markdown(f'<div class="mobile-target">{state.target} · {letter_name(state.target)}</div>',
+                            unsafe_allow_html=True)
             else:
                 panel_heading("Your handwriting", "Use the canvas or upload a tightly framed image.")
             key = f"{'Practice' if practice else 'Recognize'}_{state.round_id}"
@@ -593,6 +639,10 @@ def recognition_page(letters, mapping, practice=False):
                 problem = str(error)
             if problem:
                 st.error(f"Could not process the image. {problem}")
+    if practice:
+        with result_col:
+            reference_panel(result, selection, letters, mapping)
+        return
     with result_col:
         with st.container(border=True, key="prediction_panel"):
             panel_heading("Model comparison" if comparing else "Prediction",
@@ -608,11 +658,8 @@ def recognition_page(letters, mapping, practice=False):
             elif "error" in result:
                 st.warning(result["error"])
             else:
-                if practice:
-                    practice_feedback(result, mapping)
                 render_prediction(result)
-    if not practice:
-        prediction_history()
+    prediction_history()
 
 
 def contribution_page(mapping, letters):

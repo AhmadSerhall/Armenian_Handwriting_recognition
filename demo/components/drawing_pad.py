@@ -65,9 +65,10 @@ def draw_letter(key: str) -> io.BytesIO | None:
         @media (max-width: 420px) {.actions button {width: 100%;} #read {flex-basis: 100%;}}
         """,
         js="""
-        export default function({parentElement, setStateValue, data}) {
+        export default function({parentElement, setStateValue, setTriggerValue, data}) {
           const canvas = parentElement.querySelector('canvas');
           const ctx = canvas.getContext('2d');
+          if (data.practice) canvas.parentElement.style.maxWidth = 'clamp(260px, 46dvh, 420px)';
           const clear = () => {
             ctx.fillStyle = 'white';
             ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -75,12 +76,12 @@ def draw_letter(key: str) -> io.BytesIO | None:
           if (!canvas.dataset.ready) {
             clear();
             canvas.dataset.ready = 'yes';
-            if (data) {
+            if (data.image) {
               const saved = new Image();
               saved.onload = () => {
                 if (!canvas.edited) ctx.drawImage(saved, 0, 0);
               };
-              saved.src = data;
+              saved.src = data.image;
             }
           }
           // Preserve drawing tool state across Streamlit rerenders.
@@ -164,7 +165,11 @@ def draw_letter(key: str) -> io.BytesIO | None:
           canvas.onpointerup = event => {
             if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
           };
-          parentElement.querySelector('#read').onclick = () => setStateValue('drawing', canvas.toDataURL());
+          parentElement.querySelector('#read').onclick = () => {
+            const image = canvas.toDataURL();
+            if (data.practice && image === data.image) setTriggerValue('recheck', true);
+            else setStateValue('drawing', image);
+          };
           parentElement.querySelector('#clear').onclick = () => {
             remember();
             clear();
@@ -174,8 +179,13 @@ def draw_letter(key: str) -> io.BytesIO | None:
         }
         """,
     )
-    state = pad(key=key, data=st.session_state.get("submitted_" + key),
-                on_drawing_change=lambda: None)
+    def submitted():
+        if key.startswith("Practice_"):
+            st.session_state.check_number = st.session_state.get("check_number", 0) + 1
+
+    state = pad(key=key, data={"image": st.session_state.get("submitted_" + key),
+                              "practice": key.startswith("Practice_")},
+                on_drawing_change=submitted, on_recheck_change=submitted)
     encoded = getattr(state, "drawing", None)
     if not encoded:
         st.session_state.pop("submitted_" + key, None)
