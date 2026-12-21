@@ -1,6 +1,7 @@
 """Aybloom's interactive Armenian handwriting recognition application."""
 
 from base64 import b64encode
+from collections import Counter
 from io import BytesIO
 import json
 from hashlib import sha256
@@ -10,15 +11,19 @@ from pathlib import Path
 from unicodedata import name as unicode_name
 import sys
 
+import numpy as np
 import streamlit as st
+from PIL import ImageOps
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "src")]
 
 from demo.insights import insights_page
+from demo.rankings import live_rankings
+from model_evaluation.unseen_writer_test import read_drawing
 from demo.learning import FREE, RANDOM, FOCUS, PracticeLog, training_examples
-from demo.collection import new_writer, progress, save_sample
+from demo.collection import new_writer, progress, save_sample, saved_files, resume_writer, remove_sample
 from demo.components.drawing_pad import draw_letter
 from demo.components.model_predictions import (
     COMPARE_ALL, FULL, LOCAL, MODEL_NAMES, MODEL_PATHS, augmented_path,
@@ -275,11 +280,103 @@ def render_prediction(result, compact=False):
     st.caption("Confidence estimates which class the model favors. It can be high even for a wrong guess.")
 
 
+@st.cache_resource
+def prepared_rows(split):
+    with np.load(AUDIT_PATH.with_name(split + ".npz")) as data:
+        return data["images"], data["labels"]
+
+
+def personal_input(mapping):
+    """Browse only the collection associated with the active writer code."""
+    files = saved_files(VOLUNTEER_ROOT, st.session_state.writer)
+    if not files:
+        st.info("Save your first drawing in Contribute or resume a collection with your private code.")
+        st.button("Open Contribute", on_click=navigate, args=("Contribute",))
+        return None
+    letters = sorted(mapping, key=mapping.get)
+    available = sorted({int(path.parent.name) for path in files})
+    label = st.selectbox("Saved letter", available,
+                         format_func=lambda i: f"{letters[i]} · {letter_name(letters[i])}")
+    samples = [p for p in files if int(p.parent.name) == label][::-1]
+    sample_key = f"personal_sample_{label}"
+    if len(samples) > 1 and st.button("Random sample"):
+        previous = st.session_state.get(sample_key, 0)
+        st.session_state[sample_key] = int(np.random.choice([i for i in range(len(samples)) if i != previous]))
+    index = st.radio("Drawing", range(len(samples)), horizontal=True, key=sample_key,
+                     format_func=lambda i: f"Sample {i+1}")
+    pixels = read_drawing(samples[index], label)
+    image = Image.fromarray(np.rint(pixels*255).astype("uint8"))
+    zoom_image(ImageOps.invert(image), letters[label], width=180)
+    st.caption(f"Expected {letters[label]} · Your confirmed label")
+    buf = BytesIO()
+    image.save(buf, format="PNG")
+    buf.expected = letters[label]
+    return buf
+
+
+def personal_evaluation(files, letters):
+    """Evaluate confirmed samples in memory, without storing private results."""
+    if not st.button("Evaluate my handwriting", width="stretch"):
+        return
+    labels = np.array([int(path.parent.name) for path in files])
+    try:
+        images = np.stack([read_drawing(path, int(label)) for path, label in zip(files, labels)])
+    except (OSError, ValueError):
+        st.warning("A drawing could not be verified. Refresh the collection and try again.")
+        return
+    st.caption(f"{len(files)} drawings · {len(set(labels))} letters · Personal results only")
+    for name in MODEL_NAMES:
+        path = MODEL_PATHS[name]
+        if not path.is_file():
+            st.warning(f"{name} unavailable · missing {path.relative_to(ROOT)}")
+            continue
+        try:
+            model = load_model(name, path.stat().st_mtime_ns)
+            order = live_rankings(model, name, images)
+        except (OSError, ValueError, RuntimeError, ImportError) as exc:
+            st.warning(f"{name} unavailable · {exc}")
+            continue
+        guesses = order[:, 0]
+        correct = int((guesses == labels).sum())
+        top = (order[:, :3] == labels[:, None]).any(axis=1).mean()
+        st.progress(correct / len(files), text=f"{name} · {correct}/{len(files)} correct "
+                    f"({correct/len(files):.1%}) · Top 3 {top:.1%}")
+        misses = Counter((letters[a], letters[b]) for a, b in zip(labels, guesses) if a != b)
+        if misses:
+            st.caption("Most common misses · " + " · ".join(
+                f"{a} → {b} ({n})" for (a, b), n in misses.most_common(3)))
+
+
+def dataset_input():
+    source = st.radio("Dataset source", ["Mashtots dataset", "My contributions"], horizontal=True)
+    letters = json.loads(AUDIT_PATH.read_text(encoding="utf8"))["class_to_id"]
+    if source == "My contributions":
+        return personal_input(letters)
+    letter = st.selectbox("Known letter", sorted(letters, key=letters.get))
+    images, labels = prepared_rows("test")
+    rows = np.flatnonzero(labels == letters[letter])
+    if st.button("Another example") or st.session_state.get("example_row") not in rows:
+        st.session_state.example_row = int(np.random.choice(rows))
+    row = st.session_state.example_row
+    image = Image.fromarray(np.rint(images[row]*255).astype("uint8"))
+    zoom_image(ImageOps.invert(image), letter, width=180)
+    st.caption(f"Local test row {row} · Expected {letter}. Older checkpoints may have seen these images.")
+    buf = BytesIO()
+    image.save(buf, format="PNG")
+    buf.expected = letter
+    return buf
+
+
 def image_input(key):
-    method = st.radio("Input method", ["Draw", "Upload"], horizontal=True, key=f"method_{key}",
+    options = ["Draw", "Upload"]
+    if key.startswith("Recognize_"):
+        options.append("Dataset examples")
+    method = st.radio("Input method", options, horizontal=True, key=f"method_{key}",
                       label_visibility="collapsed" if key.startswith("Practice_") else "visible")
     if method == "Draw":
         return draw_letter(key)
+    if method == "Dataset examples":
+        return dataset_input()
     uploaded = st.file_uploader(
         "Upload a clear image of one Armenian capital",
         type=["png", "jpg", "jpeg", "webp"],
@@ -646,6 +743,11 @@ def recognition_page(letters, mapping, practice=False):
         return
     with result_col:
         with st.container(border=True, key="prediction_panel"):
+            if results and hasattr(source, "expected"):
+                for name, item in results.items():
+                    if "letter" in item:
+                        verdict = "Match" if item["letter"] == source.expected else "Miss"
+                        st.caption(f"{name} · {verdict} · expected {source.expected}")
             panel_heading("Model comparison" if comparing else "Prediction",
                           "Same preprocessed image for all three models" if comparing
                           else f"{selection} · single-character recognition")
@@ -660,75 +762,138 @@ def recognition_page(letters, mapping, practice=False):
                 st.warning(result["error"])
             else:
                 render_prediction(result)
+    for name, item in results.items():
+        if "neighbors" in item:
+            with st.expander(f"{name} · nearest training examples"):
+                st.caption("Closest first. Smaller distance means closer in this model’s feature space.")
+                images, labels = prepared_rows("train")
+                with st.container(horizontal=True):
+                    for row, distance in item["neighbors"]:
+                        img = images[row].reshape(64, 64)
+                        st.image(1-img.clip(0, 1), width=85, caption=f"{letters[labels[row]]} · {distance:.2f}")
     prediction_history()
+
+
+def switch_collection(writer):
+    state = st.session_state
+    state.prediction_history = []
+    for key in ("prediction_token", "prepared_input", "current_predictions", "current_signatures"):
+        state.pop(key, None)
+    state.writer = writer
+    state.round_id += 1
+    state.pop("saved", None)
+    state.pop("collection_target", None)
+
+
+@st.dialog("Remove this sample?")
+def confirm_remove(writer, path):
+    st.write("This permanently deletes the selected drawing. You can then draw a replacement.")
+    if st.button("Delete permanently", type="primary"):
+        if st.session_state.writer == writer:
+            remove_sample(VOLUNTEER_ROOT, writer, path)
+            st.session_state.collection_target = int(path.parent.name)
+            st.session_state.round_id += 1
+        st.rerun()
 
 
 def contribution_page(mapping, letters):
     state = st.session_state
     page_heading("Independent handwriting study", "Contribute your handwriting",
-                 "Help evaluate how well Aybloom recognizes letters written by new people.")
+                 "Help us test recognition on new handwriting. Your samples stay separate from model training.")
     with st.container(border=True):
-        panel_heading("Before you begin", "Participation is optional.")
-        st.write(
-            "Only the drawing, letter, anonymous code and consent record are saved "
-            "locally for this project’s evaluation. No names, signatures or photos. "
-            "Keep your code to request removal from the project team. Samples are "
-            "for this project only and should be deleted after grading."
-        )
-        code_col, action_col = st.columns([2, 1])
-        code_col.caption(f"Your anonymous code: {state.writer}")
-        if action_col.button("Start another writer", width="stretch"):
-            state.writer = new_writer()
-            state.round_id += 1
-            st.rerun()
+        st.markdown("**1 · Join or resume**")
+        st.write("Draw up to three versions of each letter. You can stop at any time. "
+                 "We store normalized PNGs, labels, a writer code and consent time locally in "
+                 "`data/volunteers` for evaluation. No names or signatures. "
+                 "Keep your private code for removal requests. Samples are due for deletion after grading.")
+        with st.expander("Private code · save this to resume"):
+            st.caption("Anyone with this code can view or delete these drawings. Keep it private.")
+            st.code(state.writer, language=None)
+        with st.expander("Resume a saved collection"):
+            with st.form("resume", clear_on_submit=True):
+                code = st.text_input("Private writer code", type="password")
+                if st.form_submit_button("Resume"):
+                    try:
+                        switch_collection(resume_writer(VOLUNTEER_ROOT, code))
+                        st.rerun()
+                    except ValueError as exc:
+                        st.error(str(exc))
+        st.button("Switch to a new writer", on_click=lambda: switch_collection(new_writer()))
         consent = st.checkbox("I agree to the collection and use described above.", key="agree_" + state.writer)
     if not consent:
-        st.info("Agree to participate when you are ready to begin.")
         return
 
     counts = progress(VOLUNTEER_ROOT, state.writer)
-    st.progress(sum(counts) / 114, text=f"{sum(counts)} of 114 drawings saved")
-    if min(counts) >= 3:
-        st.success("Your set is complete. Thank you!")
+    total = sum(counts)
+    stats = [(total, "Drawings saved"), (counts.count(3), "Letters complete"),
+             (114-total, "Remaining"), (f"{total/114:.0%}", "Progress")]
+    for column, (value, title) in zip(st.columns(4), stats):
+        with column:
+            metric_card(value, title)
+    st.progress(total / 114)
+    if message := state.pop("saved", None):
+        st.success(message)
+
+    files = saved_files(VOLUNTEER_ROOT, state.writer)
+    if files:
+        MODEL_PATHS["Augmented CNN"] = augmented_path()
+        with st.container(border=True):
+            personal_evaluation(files, letters)
+        with st.expander("My saved handwriting", expanded=bool(message)):
+            options = ["All"] + [letter for letter in letters if counts[mapping[letter]]]
+            chosen = st.selectbox("Filter gallery", options)
+            visible = [p for p in files if chosen == "All" or int(p.parent.name) == mapping[chosen]]
+            with st.container(horizontal=True):
+                for path in visible:
+                    letter = letters[int(path.parent.name)]
+                    with st.container(width=112, border=True):
+                        st.markdown(f"**{letter}** · {letter_name(letter)}")
+                        with Image.open(path) as image:
+                            zoom_image(ImageOps.invert(image), letter)
+                        if st.button("Remove", key="remove_" + path.stem):
+                            confirm_remove(state.writer, path)
+    if total == 114:
+        st.success("Collection complete. Thank you!")
         return
-
-    available = [letter for letter in letters if counts[mapping[letter]] < 3]
-    input_col, review_col = st.columns([1.2, 1], gap="large")
-    with input_col:
-        with st.container(border=True):
-            panel_heading("Write a letter", "Provide three drawings of each character.")
-            target = st.selectbox("Letter to write", available, key="target_" + state.writer)
-            target_card(target, f"Sample {counts[mapping[target]] + 1} of 3")
-            if state.pop("saved", False):
-                with st.container(key="drawing_saved"):
-                    st.success("Drawing saved.")
-            key = f"Volunteer_{state.round_id}_{target}"
-            try:
-                with st.container(key="contribute_tools"):
-                    source = draw_letter(key)
-            except ValueError as error:
-                st.error(str(error))
-                source = None
-
-    with review_col:
-        with st.container(border=True):
-            panel_heading("Review your sample", "Confirm the character before saving.")
-            if source is None:
-                st.info("Your drawing will appear here after you check it.")
-                return
-            try:
-                with Image.open(source) as image:
-                    zoom_image(image, f"Your drawing of {target}", width=210)
-                    confirmed = st.checkbox(f"I confirm this drawing is {target}",
-                                            key=key + str(hash(source.getvalue())))
-                    if st.button("Save drawing", key="save_drawing", type="primary",
-                                 disabled=not confirmed, width="stretch"):
-                        save_sample(VOLUNTEER_ROOT, state.writer, mapping[target], image, consent, confirmed)
-                        state.round_id += 1
-                        state.saved = True
-                        st.rerun()
-            except (OSError, ValueError, RuntimeError, Image.DecompressionBombError, KeyError) as error:
-                st.error(f"Could not save the drawing. {error}")
+    index = state.get("collection_target", 0)
+    if counts[index] >= 3:
+        index = next(i for i, count in enumerate(counts) if count < 3)
+    with st.expander("Choose a letter · alphabet progress"):
+        st.caption("Each counter shows saved samples out of three. Completed letters are disabled.")
+        with st.container(horizontal=True):
+            for i, letter in enumerate(letters):
+                if st.button(f"{letter}  {counts[i]}/3", key=f"collect_{i}", disabled=counts[i] == 3,
+                             type="primary" if i == index else "secondary"):
+                    state.collection_target = i
+                    state.round_id += 1
+                    st.rerun()
+    target = letters[index]
+    key = f"Volunteer_{state.round_id}_{target}"
+    left, right = st.columns([1.2, 1])
+    with left, st.container(border=True):
+        panel_heading("2 · Draw the letter", "Choose Check drawing to preview before saving.")
+        with st.container(key="contribute_tools"):
+            source = draw_letter(key)
+    with right, st.container(border=True):
+        target_card(target, f"{letter_name(target)} · Sample {counts[index]+1} of 3")
+        panel_heading("3 · Review and save", "Confirm the intended letter, even if a model might misread it.")
+        if source is None:
+            st.caption("Your preview will appear here after you check the drawing.")
+            return
+        try:
+            with Image.open(source) as image:
+                zoom_image(image, f"Your drawing of {target}", width=210)
+                confirmed = st.checkbox(f"I confirm this drawing is {target}",
+                                        key=key + sha256(source.getvalue()).hexdigest())
+                if st.button("Save drawing", key="save_drawing", type="primary",
+                             disabled=not confirmed, width="stretch"):
+                    save_sample(VOLUNTEER_ROOT, state.writer, index, image, consent, confirmed)
+                    state.round_id += 1
+                    state.collection_target = index
+                    state.saved = f"Saved {target} · {counts[index]+1} of 3. Find it in My saved handwriting."
+                    st.rerun()
+        except (OSError, ValueError) as exc:
+            st.error(str(exc))
 
 
 def main():

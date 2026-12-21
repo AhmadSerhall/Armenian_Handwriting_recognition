@@ -9,6 +9,8 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
+from demo.rankings import live_rankings
+
 ROOT = Path(__file__).resolve().parents[1]
 ARCHIVE = ROOT / "model_evaluation/prepared"
 DATA = ROOT / "data/processed/mashtots_uppercase_38"
@@ -209,8 +211,53 @@ def insights_page(letters):
         st.write(f"**{runs['cnn']['num_samples']:,} shared test images** · 6,080 training examples "
                  "per model. Writer IDs were unavailable, so these scores do not measure unseen writers.")
         views = {"Overview": overview, "Confusion & errors": errors,
-                 "Training & seeds": experiments, "Letters & data": letters_and_data}
+                 "Training & seeds": experiments, "Letters & data": letters_and_data,
+                 "Volunteer evaluation": volunteer_view}
         view = st.radio("View", list(views), horizontal=True, label_visibility="collapsed")
         views[view](runs)
     except (OSError, ValueError, KeyError) as exc:
         st.error(f"Cannot display these experiment artifacts. {exc}")
+
+
+def live_scores(model, name, images, labels):
+    order = live_rankings(model, name, images)
+    return (order[:, 0] == labels).mean(), (order[:, :3] == labels[:, None]).any(1).mean()
+
+
+def volunteer_view(runs):
+    from demo.components.model_predictions import MODEL_PATHS, load_predictor
+    from model_evaluation.unseen_writer_test import external_data
+
+    st.subheader("Volunteer evaluation · live models")
+    st.caption("These are separate from the archived experiments. Each writer code represents "
+               "a collection, possibly from a returning person. Only aggregate scores are shown.")
+    st.write("HOG + k-NN compares local stroke directions. The original k-NN compares raw pixels.")
+    root = ROOT / "data/volunteers"
+    if not any(root.glob("W*/*/*.png")):
+        st.info("No volunteer drawings yet.")
+        return
+    x, y, writers = external_data(root)
+    st.write(f"**{len(y)} drawings** · {len(set(writers))} writer codes · {len(set(y))} letters represented")
+    st.caption("Small or incomplete collections are exploratory. Local test images may overlap "
+               "earlier training sets. A difference here cannot establish a generalization gap.")
+    if not st.button("Evaluate current checkpoints", type="primary"):
+        return
+    mapping = dict(zip(runs["cnn"]["class_names"], range(38)))
+    rows = []
+    with np.load(DATA / "test.npz") as archive:
+        images, labels = archive["images"], archive["labels"]
+    for name, path in MODEL_PATHS.items():
+        if not path.exists():
+            st.warning(f"{name} missing · {path.relative_to(ROOT)}")
+            continue
+        with st.spinner(f"Evaluating {name}…"):
+            model = load_predictor(name, mapping)
+            digest = sha256(path.read_bytes()).hexdigest()
+            original = next((k for k in MODELS if runs[k]["checkpoint_sha256"] == digest), None)
+            test, _ = live_scores(model, name, images, labels)
+            score, top = live_scores(model, name, x.numpy(), y)
+            rows.append({"Model": name, "Local test": f"{test:.2%}", "Volunteer": f"{score:.2%}",
+                         "Volunteer top 3": f"{top:.2%}", "Change (pp)": round(100*(score-test), 2),
+                         "Archived weights": MODELS.get(original, "Separate run"),
+                         "SHA-256 prefix": digest[:12]})
+    st.dataframe(rows, hide_index=True)

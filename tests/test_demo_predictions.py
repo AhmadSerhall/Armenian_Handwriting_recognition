@@ -61,7 +61,7 @@ def test_comparison_reuses_input_and_records_history_once(monkeypatch, tmp_path)
     monkeypatch.setattr(app.st, "session_state", state)
     monkeypatch.setattr(app, "ROOT", tmp_path)
     model_paths = {name: tmp_path / name for name in app.MODEL_NAMES}
-    for name in ("Standard CNN", "k-NN"):
+    for name in ("Standard CNN", "HOG + k-NN"):
         model_paths[name].touch()
     monkeypatch.setattr(app, "MODEL_PATHS", model_paths)
     monkeypatch.setattr(app, "load_model", lambda name, signature: name)
@@ -80,7 +80,7 @@ def test_comparison_reuses_input_and_records_history_once(monkeypatch, tmp_path)
     results = app.run_predictions(source, "test", app.MODEL_NAMES, MAPPING)
     assert "Missing model" in results["Augmented CNN"]["error"]
     app.run_predictions(source, "test", app.MODEL_NAMES, MAPPING)
-    assert calls == ["Standard CNN", "k-NN"]
+    assert calls == ["Standard CNN", "HOG + k-NN"]
     assert len(state.prediction_history) == 2
 
 

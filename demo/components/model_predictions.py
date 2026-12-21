@@ -4,6 +4,7 @@ import json
 from hashlib import sha256
 from pathlib import Path
 
+from demo.hog import hog
 import joblib
 import numpy as np
 import torch
@@ -26,10 +27,11 @@ def augmented_path():
     return ORIGINAL
 
 
+HOG = "HOG + k-NN"
 MODEL_PATHS = {
     "Standard CNN": ROOT / "results/cnn_no_augmentation/best_model.pt",
     "Augmented CNN": augmented_path(),
-    "k-NN": ROOT / "model_evaluation/prepared/knn.joblib",
+    HOG: ROOT / "results/hog/knn.joblib",
 }
 MODEL_NAMES = tuple(MODEL_PATHS)
 COMPARE_ALL = "Compare all three"
@@ -40,9 +42,9 @@ def load_predictor(name, mapping):
     path = MODEL_PATHS[name]
     if not path.is_file():
         raise FileNotFoundError(f"Missing model: {path.relative_to(ROOT)}")
-    if name == "k-NN":
+    if name in ("k-NN", HOG):
         estimator = joblib.load(path)
-        if (estimator.n_features_in_ != 4096
+        if (estimator.n_features_in_ != (1764 if name == HOG else 4096)
                 or not np.array_equal(estimator.classes_, np.arange(len(mapping)))):
             raise ValueError("k-NN artifact has incompatible features or class IDs.")
         if not hasattr(estimator, "predict_proba"):
@@ -97,8 +99,10 @@ def grad_cam(predictor, canvas, class_index):
 def predict_prepared(name, predictor, canvas, mapping):
     """Score a shared 64×64 image using each model's training preprocessing."""
     letters = sorted(mapping, key=mapping.get)
-    if name == "k-NN":
+    if name in ("k-NN", HOG):
         features = np.asarray(canvas, dtype=np.float32).reshape(1, -1) / 255
+        if name == HOG:
+            features = hog(features)
         probabilities = predictor.predict_proba(features)[0]
         predicted = int(predictor.predict(features)[0])
         class_ids = predictor.classes_
@@ -113,6 +117,8 @@ def predict_prepared(name, predictor, canvas, mapping):
             "top_three": choices,
             "preview": canvas,
         }
+        distances, rows = predictor.kneighbors(features)
+        result["neighbors"] = list(zip(rows[0], distances[0]))
     else:
         with torch.inference_mode():
             batch = predictor.preprocess.preprocess(canvas).unsqueeze(0).to(predictor.device)

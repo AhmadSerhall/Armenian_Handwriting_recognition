@@ -10,7 +10,7 @@ from aybloom.inference.predictor import prepare_drawing
 
 
 def new_writer():
-    return f"W{secrets.randbelow(10**12):012d}"
+    return f"W{secrets.randbits(128):039d}"
 
 
 def writer_folder(root, writer):
@@ -50,3 +50,29 @@ def save_sample(root, writer, label, image, consent, confirmed):
     with path.open("xb") as stream:
         pixels.save(stream, format="PNG", pnginfo=metadata)
     return path
+
+
+def saved_files(root, writer):
+    """Only expose regular PNGs belonging to this collection."""
+    folder = writer_folder(root, writer)
+    files = []
+    for label in range(38):
+        directory = folder / str(label)
+        if directory.resolve().parent != folder.resolve():
+            raise ValueError("Invalid letter directory.")
+        files.extend(p for p in directory.glob("*.png")
+                     if p.is_file() and not p.is_symlink() and re.fullmatch(r"[0-9a-f]{64}", p.stem))
+    return sorted(files, key=lambda p: p.stat().st_mtime_ns, reverse=True)
+
+
+def resume_writer(root, code):
+    code = code.strip()
+    if not re.fullmatch(r"W[0-9]{12,}", code) or not saved_files(root, code):
+        raise ValueError("Check the private code. Only collections with saved samples can resume.")
+    return code
+
+
+def remove_sample(root, writer, path):
+    if path not in saved_files(root, writer):
+        raise ValueError("Sample unavailable.")
+    path.unlink()
