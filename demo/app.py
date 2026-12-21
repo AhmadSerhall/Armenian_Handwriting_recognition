@@ -1,3 +1,4 @@
+# Ahmad Serhal and Melissa Karakouzian
 """Aybloom's interactive Armenian handwriting recognition application."""
 
 from base64 import b64encode

@@ -1,3 +1,4 @@
+# Ahmad Serhal and Melissa Karakouzian
 """Save paired original and augmented images for a visual check."""
 
 import argparse

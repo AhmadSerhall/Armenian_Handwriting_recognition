@@ -1,3 +1,4 @@
+# Ahmad Serhal and Melissa Karakouzian
 """Configuration and reproducibility helpers."""
 
 from .config import ConfigManager

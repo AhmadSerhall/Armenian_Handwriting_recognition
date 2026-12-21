@@ -1,3 +1,4 @@
+# Ahmad Serhal and Melissa Karakouzian
 """Run with python -m scripts.train_hog from the project root."""
 from pathlib import Path
 import json

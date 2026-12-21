@@ -1,3 +1,4 @@
+# Ahmad Serhal and Melissa Karakouzian
 """Gradient histograms for the separate local k-NN experiment."""
 import numpy as np
 

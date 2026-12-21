@@ -1,3 +1,4 @@
+# Ahmad Serhal and Melissa Karakouzian
 """Focused tests for the recognition studio's model adapters."""
 
 import numpy as np

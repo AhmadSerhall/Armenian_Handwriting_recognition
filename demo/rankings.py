@@ -1,3 +1,4 @@
+# Ahmad Serhal and Melissa Karakouzian
 """Shared batch inference for personal and aggregate evaluation."""
 
 import numpy as np

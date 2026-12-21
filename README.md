@@ -1,41 +1,76 @@
+<!-- Ahmad Serhal and Melissa Karakouzian -->
 # Aybloom
 
-Aybloom recognizes one handwritten Armenian capital at a time. It uses the 38 labels in `data/processed/mashtots_uppercase_38/audit.json`. In this mapping ՈՒ is one class and ԵՎ is excluded.
+**Armenian handwriting recognition**
 
-Read the [model comparison](model_evaluation/prepared/report.md) for the tuned KNN and CNN results. See [evaluation commands](model_evaluation/README.md) to reproduce them.
+Programming for AI & Machine Learning · Ahmad Serhal and Melissa Karakouzian
 
-## Run the demo
+Draw an Armenian capital, upload a photo of one letter, or pick a labeled example. Aybloom shows the three most likely letters and lets you compare the same handwriting across three models.
 
-Open PowerShell in the project folder. These commands use the existing Python installation on Melissa's computer. On another machine, point `$py` at the interpreter with the dependencies in `requirements.txt`.
+[Project report](submission/Aybloom-report.pdf) · [Talk slides](submission/Aybloom-slides.pdf) · [Datasheet](DATASHEET.md) · [Archived experiments](model_evaluation/prepared/report.md)
 
-```powershell
-$py = "$env:LOCALAPPDATA\Python\pythoncore-3.14-64\python.exe"
-$env:PYTHONPATH = "src;."
-& $py -m streamlit run demo/app.py --server.address 127.0.0.1 --browser.gatherUsageStats false
-```
+![Aybloom compares three predictions for the same drawing](src/assets/readme/RecognizeComparison.png)
 
-Draw a letter and click **Check drawing**, or upload a tightly framed image of one letter on a plain background. The drawing pad needs Streamlit components v2. Upload works without the pad. The demo reads `results/cnn_no_augmentation/best_model.pt` and the mapping in the prepared audit. Keep both files when transferring the demo. The three scores are softmax probabilities. The model always chooses among its 38 letters, even for unrelated shapes.
+## Run from a fresh clone
 
-## Reproduce the CNN comparison
-
-Use the same PowerShell session after stopping the demo. The prepared arrays, CSV files and original training selection must be present. See [the datasheet](DATASHEET.md) before rebuilding any data.
+Use 64-bit Python 3.13. Run these commands from the repository root in Windows PowerShell. The environment stays inside the project. No API key or GPU is required.
 
 ```powershell
-& $py -m pytest tests model_augmentation/tests model_evaluation/tests -p no:cacheprovider
-& $py -m scripts.evaluate_prepared
-& $py -m scripts.check_drawings
-& $py -m scripts.cnn_experiments
-& $py -m scripts.evaluate_prepared --matched
+py -3.13 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m scripts.reproduce
+.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe -m streamlit run demo/app.py
 ```
 
-The first evaluation uses the original baseline and augmented checkpoints. The matched experiment trains two models per seed on CPU and reuses completed runs with matching settings. Each completed folder in `results/matched_cnn` contains the best weights, settings and training history. Temporary folders are never evaluated. The last command requires all six runs. Both evaluations check the CSV fingerprints, array contents, labels and exact duplicates before scoring. Each evaluation refreshes its own JSON summaries.
+Open [localhost:8501](http://localhost:8501). For later launches, repeat only the last command. If a model is unavailable, check that the files in `submission/models/` are present and the experiment finished successfully.
 
-Use [the CNN report](reports/prepared_evaluation/cnn_report.md) and the JSON files next to it for the 5,040-image test set. The separate 5,043-image comparison uses a different partition and should be excluded from this experiment. Keep the prepared data, original checkpoints, training selection and matched run folders with the project when reproducing the results.
+## Repeat the main experiment
 
-## Practice and independent handwriting
+With the environment activated, run one command.
 
-Practice shows a target letter and scores the first attempt. Use Next letter for a new round. Recognition and practice do not save drawings.
+```bash
+python -m scripts.reproduce
+```
 
-In Volunteer mode, read the notice and let the writer decide whether to participate. Ask them to keep their anonymous code. Use one session per person and choose Start another writer between participants. Select the target, draw it, click Check drawing, confirm the displayed label and save. Aim for three samples per letter, 114 per person. Avoid names, signatures and other identifying information. Review the drawings before evaluation.
+The first run prepares the 33,620 included Mashtots images. Later runs reuse the prepared split. The command fits HOG + k-NN on 23,506 training images, chooses the neighbor count on validation data and evaluates it alongside two fixed CNN checkpoints on 5,040 images. It replaces the generated HOG model and writes `results/main_scores.json` and `results/hog/scores.json`. These files are generated locally and excluded from Git. The command does not retrain the CNNs or read volunteer submissions.
 
-Keep the models fixed and run `& $py -m model_evaluation.unseen_writer_test`. Follow the [evaluation instructions](model_evaluation/README.md) for the private results. Keep volunteer files separate from training and out of the submission. Remove a writer's folder on request, refresh any derived scores and delete the private data after grading.
+### How to interpret the results
+
+| Experiment | Raw pixel k-NN | HOG + k-NN | Standard CNN | Augmented CNN |
+|---|---:|---:|---:|---:|
+| Archived study, 6,080 training images per model | 32.64% | — | 80.63% | 68.85% |
+| Current demo, local evaluation | — | 71.05% | 96.61%* | 92.40% |
+
+\* The standard demo checkpoint came from an earlier split. Some test images may have been used in training. Treat this as a diagnostic score. The archived study and local evaluation have different manifests and training histories. The difference between the two k-NN scores also includes a change in training set size.
+
+In a separate paired experiment, mild augmentation improved mean accuracy by **0.22 percentage points** over three seeds. Two runs lost accuracy. [See the per-seed results](model_evaluation/prepared/report.md#augmentation-and-variability).
+
+## Try it in class
+
+1. **Recognize** → **Dataset examples** → **Compare all three**. Choose a known letter and inspect each prediction. HOG compares directions of edges. The CNNs learn visual features from examples.
+2. **Learn** → **Practice this letter**. Compare a printed letter with real handwriting, then draw it. Only the first prediction counts toward the round score.
+3. **Model Insights**. Inspect a confusion matrix and compare training curves. Select a pair of letters to see how often the correct answer made the top three.
+4. **Contribute**. With consent, save up to three drawings per letter. Keep the recovery code private. Anyone who has it can open or remove the collection. Personal results are exploratory and stay separate from training.
+
+| Learning from handwriting | Practicing a letter |
+|---|---|
+| ![Printed and handwritten examples](src/assets/readme/Learn.png) | ![Practice board](src/assets/readme/Practice.png) |
+
+![Model Insights dashboard](src/assets/readme/Insights.png)
+
+## Project guide
+
+| Location | Contents |
+|---|---|
+| `src/aybloom/` | Preprocessing, CNN, training, inference and evaluation |
+| `demo/` | Streamlit pages, drawing pad, HOG features and session progress |
+| `scripts/` | Data preparation, experiments and evaluation commands |
+| `model_augmentation/` | Training transforms and experiment settings |
+| `model_evaluation/prepared/` | Archived scores, charts and error analysis |
+| `submission/` | Report, slides and the two CNN checkpoints |
+| `tests/` | Tests alongside the two experiment-specific test suites |
+
+## Team contributions
+
+Melissa Karakouzian gathered the full dataset and trained the standard CNN. She also helped with the early interface and built the first Home and Practice prototypes. Ahmad Serhal trained the augmented CNN and HOG + k-NN, redesigned the interface across the application, and built Recognize, Learn, Model Insights and Contribute.

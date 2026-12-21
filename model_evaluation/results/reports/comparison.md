@@ -1,3 +1,4 @@
+<!-- Ahmad Serhal and Melissa Karakouzian -->
 # Week 3 Experimental Comparison
 
 | Model | Status | Accuracy | Macro precision | Macro recall | Macro F1 | Weighted F1 | Top-3 accuracy | Samples |

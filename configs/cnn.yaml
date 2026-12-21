@@ -1,3 +1,4 @@
+# Ahmad Serhal and Melissa Karakouzian
 # Initial CNN settings; tune with validation results.
 model:
   name: cnn

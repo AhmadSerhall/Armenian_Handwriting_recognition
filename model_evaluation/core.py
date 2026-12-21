@@ -1,3 +1,4 @@
+# Ahmad Serhal and Melissa Karakouzian
 """Evaluation on the immutable prepared Mashtots partition."""
 from hashlib import sha256
 from pathlib import Path

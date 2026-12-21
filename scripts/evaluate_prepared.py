@@ -1,3 +1,4 @@
+# Ahmad Serhal and Melissa Karakouzian
 """Compare CNN checkpoints without rebuilding or reshuffling the test split."""
 import argparse
 import csv

@@ -1,3 +1,4 @@
+# Ahmad Serhal and Melissa Karakouzian
 """Tune a CNN and compare it with k-NN on the prepared Mashtots splits."""
 
 import argparse

@@ -1,3 +1,4 @@
+# Ahmad Serhal and Melissa Karakouzian
 """Training-only augmentation interface."""
 
 from dataclasses import dataclass

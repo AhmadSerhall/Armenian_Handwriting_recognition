@@ -1,3 +1,4 @@
+# Ahmad Serhal and Melissa Karakouzian
 from pathlib import Path
 from PIL import Image
 

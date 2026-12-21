@@ -1,3 +1,4 @@
+<!-- Ahmad Serhal and Melissa Karakouzian -->
 # How well does Aybloom recognize Armenian handwriting?
 
 The baseline CNN recognized 4,064 of 5,040 test letters. The tuned nearest-neighbor classifier recognized 1,645. The difference was **48.00 percentage points**, comfortably above the 15-point target. The original augmented CNN fell behind the baseline. Milder augmentation produced mixed results across three seeds.

@@ -1,3 +1,4 @@
+# Ahmad Serhal and Melissa Karakouzian
 """Writer-aware dataset splitting contracts."""
 
 from collections.abc import Iterable, Mapping, Sequence

@@ -1,3 +1,4 @@
+# Ahmad Serhal and Melissa Karakouzian
 """Model interfaces for Aybloom AI."""
 
 from .base_model import BaseModel

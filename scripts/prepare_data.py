@@ -1,3 +1,4 @@
+# Ahmad Serhal and Melissa Karakouzian
 """Audit Mashtots uppercase images and produce reproducible model inputs."""
 
 import argparse

@@ -1,3 +1,4 @@
+# Ahmad Serhal and Melissa Karakouzian
 """Recognize a single handwritten Armenian letter."""
 import json
 from pathlib import Path

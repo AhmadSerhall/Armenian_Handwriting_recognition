@@ -1,3 +1,4 @@
+# Ahmad Serhal and Melissa Karakouzian
 """Responsive drawing canvas shared by recognition and volunteer collection."""
 
 import base64

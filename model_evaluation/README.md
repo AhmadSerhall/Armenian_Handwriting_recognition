@@ -1,3 +1,4 @@
+<!-- Ahmad Serhal and Melissa Karakouzian -->
 # Model evaluation
 
 Read the [comparison report](prepared/report.md) or inspect the [nine evaluations](prepared/comparison.csv). The prepared folder is the current result set. The older results folder records a different experiment and is excluded from the comparison.

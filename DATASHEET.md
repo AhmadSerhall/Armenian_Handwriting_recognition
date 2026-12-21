@@ -1,8 +1,9 @@
+<!-- Ahmad Serhal and Melissa Karakouzian -->
 # Aybloom AI dataset datasheet
 
 ## Source and labels
 
-The verified source archive is `data/raw/mashtots-uppercase.zip`. The recognition task uses 38 uppercase classes. It excludes yev (`ԵՎ`), source folder `Train/36`, from preparation, dataset loading, training, and validation. The original archive and the earlier 39-class export are preserved. [Mashtots Kaggle mirror](https://www.kaggle.com/datasets/metroyizheton/mashtots)
+The submission uses the Mashtots images under `data/compressed-dataset/`. The 38 labels include ՈՒ as a single class. ԵՎ is excluded. The [Mashtots mirror](https://www.kaggle.com/datasets/metroyizheton/mashtots) describes the source. Check redistribution terms with the source before public release. No separate redistribution permission is asserted here.
 
 ## Inspection and cleaning
 
@@ -22,10 +23,8 @@ The splits use seed 42 and stratify by class. The source provides no writer IDs,
 
 ## Reproduction
 
-After installing the project dependencies and editable package, run from the project directory.
+Run `python -m scripts.reproduce` from the project root after installing the requirements. On the first run this creates `data/processed/mashtots_uppercase_38/`. Each split has an NPZ file with images and labels and a CSV with source paths and pixel fingerprints. Use `class_counts.csv` for class IDs and `audit.json` for totals.
 
-```powershell
-python scripts/prepare_data.py
-```
+## Volunteer data
 
-The default destination is `data/processed/mashtots_uppercase_38`. Use `--output` with a fresh directory for repeat runs. Each split has an NPZ containing `images` and `labels` and a CSV manifest. Use `class_counts.csv` for the contiguous project class IDs and `audit.json` for preparation statistics. The original Mashtots archive IDs remain in the manifest source paths.
+Participation is optional. Each writer may contribute up to three images per class. The app saves a normalized 64 × 64 PNG and embeds the label, consent version and time. Files are grouped by private writer code in `data/volunteers/`. A code identifies a collection and cannot prove that two collections belong to different people. Never include these files in the submission or in training. Honor removal requests and delete the collection after grading.

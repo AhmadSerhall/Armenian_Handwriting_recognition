@@ -1,3 +1,4 @@
+# Ahmad Serhal and Melissa Karakouzian
 """Local, consent-based collection of anonymous canvas drawings."""
 from datetime import datetime, timezone
 from hashlib import sha256

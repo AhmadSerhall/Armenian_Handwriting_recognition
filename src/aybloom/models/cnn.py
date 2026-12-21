@@ -1,3 +1,4 @@
+# Ahmad Serhal and Melissa Karakouzian
 """Convolutional neural network for grayscale Armenian character images."""
 
 import torch

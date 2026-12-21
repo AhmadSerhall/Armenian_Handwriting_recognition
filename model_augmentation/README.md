@@ -1,3 +1,4 @@
+<!-- Ahmad Serhal and Melissa Karakouzian -->
 # Training with augmentation
 
 The original experiment applied an affine transform and Gaussian noise to each training image. Its settings, history, class IDs and checkpoint are in `artifacts`. The metadata records the selected epoch and file hashes.

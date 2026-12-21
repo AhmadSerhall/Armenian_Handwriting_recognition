@@ -1,3 +1,4 @@
+# Ahmad Serhal and Melissa Karakouzian
 """Select the nearest-neighbor configuration using validation images only."""
 from itertools import product
 from hashlib import sha256

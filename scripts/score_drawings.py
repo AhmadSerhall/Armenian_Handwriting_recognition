@@ -1,3 +1,4 @@
+# Ahmad Serhal and Melissa Karakouzian
 """Score independent drawings with the same checkpoint and preprocessing as the demo."""
 import csv
 from collections import Counter

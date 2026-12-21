@@ -1,3 +1,4 @@
+# Ahmad Serhal and Melissa Karakouzian
 """Score fixed checkpoints in exactly the prepared test order."""
 from pathlib import Path
 import sys

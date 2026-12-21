@@ -1,3 +1,4 @@
+# Ahmad Serhal and Melissa Karakouzian
 """Local-only collection and gradient feature checks."""
 import numpy as np
 import pytest
@@ -44,7 +45,8 @@ def test_personal_examples_are_writer_scoped(tmp_path, monkeypatch):
         save_sample(tmp_path, writer, label, image, True, True)
     app = AppTest.from_string("""
 from demo.app import *
-mapping = json.loads(AUDIT_PATH.read_text(encoding="utf8"))["class_to_id"]
+from scripts.prepare_data import LABELS
+mapping = dict(zip(LABELS, range(len(LABELS))))
 letters = sorted(mapping, key=mapping.get)
 initialize_session(letters)
 if "started" not in st.session_state:

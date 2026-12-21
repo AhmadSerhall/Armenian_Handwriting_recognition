@@ -1,3 +1,4 @@
+# Ahmad Serhal and Melissa Karakouzian
 """Common minimal interface for project models."""
 
 from collections.abc import Sequence

@@ -1,3 +1,4 @@
+# Ahmad Serhal and Melissa Karakouzian
 """Tests for local image discovery, labels, and PyTorch batch loading."""
 
 from pathlib import Path

@@ -1,3 +1,4 @@
+# Ahmad Serhal and Melissa Karakouzian
 """Tests for writer-independent splitting safeguards."""
 
 import pytest

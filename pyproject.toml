@@ -1,3 +1,4 @@
+# Ahmad Serhal and Melissa Karakouzian
 [build-system]
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
@@ -13,5 +14,5 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]
-testpaths = ["tests"]
+testpaths = ["tests", "model_augmentation/tests", "model_evaluation/tests"]
 addopts = "-ra"

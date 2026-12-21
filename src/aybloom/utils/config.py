@@ -1,3 +1,4 @@
+# Ahmad Serhal and Melissa Karakouzian
 """YAML configuration loading and validation."""
 
 from collections.abc import Mapping

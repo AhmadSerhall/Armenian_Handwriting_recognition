@@ -1,3 +1,4 @@
+# Ahmad Serhal and Melissa Karakouzian
 """Validate local image data, label mapping, and one PyTorch batch."""
 
 from __future__ import annotations

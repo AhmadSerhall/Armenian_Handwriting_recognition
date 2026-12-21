@@ -1,3 +1,4 @@
+# Ahmad Serhal and Melissa Karakouzian
 """Tests for configuration loading and Phase 1 defaults."""
 
 from aybloom.utils.config import ConfigManager

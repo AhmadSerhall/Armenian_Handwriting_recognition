@@ -1,3 +1,4 @@
+# Ahmad Serhal and Melissa Karakouzian
 """Train the initial Aybloom CNN without data augmentation."""
 
 from __future__ import annotations

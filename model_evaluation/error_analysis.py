@@ -1,3 +1,4 @@
+# Ahmad Serhal and Melissa Karakouzian
 """Generate error reports and representative misclassification image grids."""
 
 from __future__ import annotations

@@ -1,3 +1,4 @@
+# Ahmad Serhal and Melissa Karakouzian
 # Python
 __pycache__/
 *.py[cod]
@@ -46,3 +47,6 @@ reports/*
 *.swo
 .DS_Store
 Thumbs.db
+
+!submission/models/best_model.pt
+!submission/models/cnn_augmented.pth

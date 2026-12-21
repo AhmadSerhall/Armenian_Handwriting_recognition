@@ -1,3 +1,4 @@
+# Ahmad Serhal and Melissa Karakouzian
 """Reusable PyTorch training loop for Aybloom CNN experiments."""
 
 from collections.abc import Sequence

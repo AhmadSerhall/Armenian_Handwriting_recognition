@@ -1,0 +1,75 @@
+{
+  "architecture": "armscribe.models.ArmenianCNN",
+  "model_kwargs": {
+    "num_classes": 38,
+    "input_channels": 1,
+    "dropout": 0.3
+  },
+  "num_classes": 38,
+  "seed": 42,
+  "torch_version": "2.12.0+cpu",
+  "preprocessing": {
+    "image_shape": [
+      1,
+      64,
+      64
+    ],
+    "image_mode": "L",
+    "dtype": "float32",
+    "resize": "Lanczos",
+    "prepared_range": [
+      0,
+      1
+    ],
+    "model_range": [
+      -1,
+      1
+    ],
+    "model_input_formula": "prepared_pixels * 2 - 1"
+  },
+  "splits": {
+    "train_images": 23506,
+    "validation_images": 5040,
+    "test_images": 5040,
+    "manifest_sha256": {
+      "train": "b65c20f6d6358f125ed754ac35cc3de8792ac2b48cd0b75535f8401777c398cb",
+      "validation": "58f73d40de0e55db36d110d36efa0525907a6234f92d1df582a81e58b55b00aa",
+      "test": "f97f0aa0047d22bcb802de2cc035d35d6efb048deff66e6e607991d0cbd7b6a1"
+    },
+    "training_selection_sha256": "47d5e0aa1c7f61a8758f8ecd5324c594a122e7f31b5766f3a2779c475365115f",
+    "test_used_for_selection": false,
+    "smoke": false
+  },
+  "checkpoint": {
+    "filename": "cnn_augmented.pth",
+    "format": "state_dict",
+    "selection_metric": "validation_accuracy",
+    "best_epoch": 4,
+    "best_validation_accuracy": 0.9248015873015873,
+    "sha256": "55e4d8831cfdb38cb145c30eec5d16830c7f6f160aaa5b12b2a5c1641120ff50"
+  },
+  "adaptation": {
+    "base_sha256": "082eb2c4d893d101b4f2169f43e4365a76bb7849303da289569930c38488edba",
+    "handwriting": 6400,
+    "rendered": 1710,
+    "fonts": [
+      "sylfaen.ttf",
+      "NotoSansArmenian-Regular.ttf",
+      "NotoSansArmenian-Bold.ttf",
+      "NotoSerifArmenian-Regular.ttf",
+      "NotoSerifArmenian-Bold.ttf"
+    ],
+    "transforms": {
+      "rotation_degrees": 9,
+      "translation_x": 2.0,
+      "translation_y": 2.0,
+      "scale_delta": 0.14,
+      "noise_std": 0.015,
+      "brightness": 0.0,
+      "blur_probability": 0.0,
+      "probability": 0.85
+    },
+    "learning_rate": 0.00025,
+    "epochs": 5
+  }
+}

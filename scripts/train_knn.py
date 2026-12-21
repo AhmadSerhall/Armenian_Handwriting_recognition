@@ -1,3 +1,4 @@
+# Ahmad Serhal and Melissa Karakouzian
 """Train and evaluate a reproducible k-NN image baseline."""
 
 from __future__ import annotations

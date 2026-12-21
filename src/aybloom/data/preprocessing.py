@@ -1,3 +1,4 @@
+# Ahmad Serhal and Melissa Karakouzian
 
 """Shared image preprocessing for Aybloom AI."""
 

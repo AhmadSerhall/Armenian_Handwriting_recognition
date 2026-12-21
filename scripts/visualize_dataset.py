@@ -1,3 +1,4 @@
+# Ahmad Serhal and Melissa Karakouzian
 """Create dataset sample and class-distribution visualizations."""
 
 from __future__ import annotations

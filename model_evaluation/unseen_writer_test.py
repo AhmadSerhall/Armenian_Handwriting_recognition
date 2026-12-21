@@ -1,3 +1,4 @@
+# Ahmad Serhal and Melissa Karakouzian
 """Evaluate consented drawings separately from Mashtots, with one row per writer."""
 import csv
 from collections import Counter

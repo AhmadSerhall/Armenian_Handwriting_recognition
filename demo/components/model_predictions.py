@@ -1,3 +1,4 @@
+# Ahmad Serhal and Melissa Karakouzian
 """Inference adapters for the recognition studio and its model comparison."""
 
 import json
@@ -14,8 +15,9 @@ from torch.nn import functional as F
 from aybloom.inference.predictor import CharacterPredictor, prepare_drawing
 
 ROOT = Path(__file__).resolve().parents[2]
+BUNDLE = ROOT / "submission/models"
 ORIGINAL = ROOT / "model_augmentation/artifacts/cnn_augmented.pth"
-LOCAL = ROOT / "results/demo_canvas/cnn_augmented.pth"
+LOCAL = BUNDLE / "cnn_augmented.pth"
 FULL = ORIGINAL.parent / "demo_full/cnn_augmented.pth"
 
 
@@ -29,7 +31,7 @@ def augmented_path():
 
 HOG = "HOG + k-NN"
 MODEL_PATHS = {
-    "Standard CNN": ROOT / "results/cnn_no_augmentation/best_model.pt",
+    "Standard CNN": BUNDLE / "best_model.pt",
     "Augmented CNN": augmented_path(),
     HOG: ROOT / "results/hog/knn.joblib",
 }

@@ -1,3 +1,4 @@
+# Ahmad Serhal and Melissa Karakouzian
 # Initial k-NN baseline settings.
 model:
   name: knn

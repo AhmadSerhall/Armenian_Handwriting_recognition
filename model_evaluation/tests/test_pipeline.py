@@ -1,3 +1,4 @@
+# Ahmad Serhal and Melissa Karakouzian
 import numpy as np
 from PIL import Image, ImageDraw
 import pytest

@@ -1,3 +1,4 @@
+# Ahmad Serhal and Melissa Karakouzian
 """Measure the effect of drawing preparation on validation images."""
 from pathlib import Path
 

@@ -1,3 +1,4 @@
+# Ahmad Serhal and Melissa Karakouzian
 """PyTorch dataset, loader, and validation utilities for Armenian characters."""
 
 from collections import Counter

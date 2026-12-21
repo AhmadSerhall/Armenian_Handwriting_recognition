@@ -1,3 +1,4 @@
+# Ahmad Serhal and Melissa Karakouzian
 """Train Aybloom's CNN with augmentation on the baseline train rows."""
 
 import argparse
