@@ -201,6 +201,15 @@ button[kind="secondary"] {border-color: #dacebf !important; border-radius: 9px !
 }
 
 .st-key-learn_practice, .st-key-practice_examples, .st-key-drawing_saved {padding-top: 14px;}
+.st-key-learn_letter {background: #f9f2e9; border: 1px solid #e5d4bf; border-radius: 15px;}
+.st-key-learn_letter .target-card {background: transparent; border: 0;}
+.st-key-save_drawing button[kind="primary"]:disabled {
+    background: #94122a !important; border-color: #94122a !important;
+    opacity: 1; cursor: not-allowed;
+}
+.st-key-save_drawing button[kind="primary"]:enabled {
+    background: var(--red) !important; border-color: var(--red) !important;
+}
 
 /* Keep the fullscreen control over the image, clear of the expander title. */
 .st-key-prediction_panel [data-testid="stExpander"] [data-testid="stElementToolbar"] {

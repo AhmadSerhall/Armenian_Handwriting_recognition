@@ -451,11 +451,12 @@ def learn_page(letters, mapping):
     letter = state.target
     printed, examples = st.columns([1, 2])
     with printed:
-        target_card(letter, letter_name(letter))
+        with st.container(key="learn_letter", height="stretch", vertical_alignment="center"):
+            target_card(letter, letter_name(letter))
         st.button("Practice this letter", key="learn_practice", type="primary", width="stretch",
                   on_click=practice_letter, args=(letter,))
     with examples:
-        with st.container(border=True):
+        with st.container(border=True, height="stretch"):
             panel_heading("Handwritten examples", "Look at where the strokes meet and how the proportions vary.")
             if st.button("Show other examples"):
                 state.example_offset = (state.get("example_offset", 0) + 6) % 12
@@ -717,10 +718,11 @@ def contribution_page(mapping, letters):
                 return
             try:
                 with Image.open(source) as image:
-                    st.image(image, width=210)
+                    zoom_image(image, f"Your drawing of {target}", width=210)
                     confirmed = st.checkbox(f"I confirm this drawing is {target}",
                                             key=key + str(hash(source.getvalue())))
-                    if st.button("Save drawing", type="primary", disabled=not confirmed, width="stretch"):
+                    if st.button("Save drawing", key="save_drawing", type="primary",
+                                 disabled=not confirmed, width="stretch"):
                         save_sample(VOLUNTEER_ROOT, state.writer, mapping[target], image, consent, confirmed)
                         state.round_id += 1
                         state.saved = True

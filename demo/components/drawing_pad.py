@@ -12,10 +12,11 @@ def draw_letter(key: str) -> io.BytesIO | None:
         st.info("The drawing pad requires Streamlit components v2. You can upload an image instead.")
         return None
 
+    practice = key.startswith("Practice_")
     pad = st.components.v2.component(
-        "armenian_handwriting_tricolor",
-        html="""
-        <div class="pad">
+        "aybloom_practice_full_width" if practice else "armenian_handwriting_tricolor",
+        html=f"""
+        <div class="pad{' practice' if practice else ''}">
           <div class="tools">
             <button id="ink" type="button" aria-pressed="true">Pen</button>
             <button id="eraser" type="button" aria-pressed="false">Eraser</button>
@@ -24,7 +25,7 @@ def draw_letter(key: str) -> io.BytesIO | None:
             <input id="brush" type="range" min="6" max="48" value="20" aria-label="Brush size">
           </div>
           <div class="canvas-wrap">
-            <canvas width="512" height="512" aria-label="Draw an Armenian letter"></canvas>
+            <canvas width="{704 if practice else 512}" height="512" aria-label="Draw an Armenian letter"></canvas>
             <div id="rubber" hidden aria-hidden="true"></div>
           </div>
           <div class="actions">
@@ -44,6 +45,8 @@ def draw_letter(key: str) -> io.BytesIO | None:
         #rubber {position:absolute; pointer-events:none; transform:translate(-50%,-50%);
                  border:2px solid black; border-radius:3px; box-sizing:border-box;
                  background:#ffffff99; box-shadow:0 0 0 1px white;}
+        .practice .canvas-wrap {max-width: none; margin: 0; box-sizing: border-box;}
+        .practice canvas {aspect-ratio: 11 / 8;}
         .actions {display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap;}
         .tools {display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:0 0 14px;}
         .tools button {padding:7px 12px; min-height:36px; background:#faf6ef;
@@ -68,7 +71,6 @@ def draw_letter(key: str) -> io.BytesIO | None:
         export default function({parentElement, setStateValue, setTriggerValue, data}) {
           const canvas = parentElement.querySelector('canvas');
           const ctx = canvas.getContext('2d');
-          if (data.practice) canvas.parentElement.style.maxWidth = 'clamp(260px, 46dvh, 420px)';
           const clear = () => {
             ctx.fillStyle = 'white';
             ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -79,7 +81,7 @@ def draw_letter(key: str) -> io.BytesIO | None:
             if (data.image) {
               const saved = new Image();
               saved.onload = () => {
-                if (!canvas.edited) ctx.drawImage(saved, 0, 0);
+                if (!canvas.edited) ctx.drawImage(saved, (canvas.width - saved.width) / 2, 0);
               };
               saved.src = data.image;
             }
@@ -180,11 +182,11 @@ def draw_letter(key: str) -> io.BytesIO | None:
         """,
     )
     def submitted():
-        if key.startswith("Practice_"):
+        if practice:
             st.session_state.check_number = st.session_state.get("check_number", 0) + 1
 
     state = pad(key=key, data={"image": st.session_state.get("submitted_" + key),
-                              "practice": key.startswith("Practice_")},
+                              "practice": practice},
                 on_drawing_change=submitted, on_recheck_change=submitted)
     encoded = getattr(state, "drawing", None)
     if not encoded:
